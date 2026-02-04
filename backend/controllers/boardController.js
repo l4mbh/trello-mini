@@ -1,5 +1,7 @@
 const Board = require('../models/boardModel');
 const User = require('../models/userModel');
+const { createNotification } = require('./notificationController');
+const { sendBoardInviteEmail } = require('../utils/emailService');
 
 const createBoard = async (req, res) => {
     try {
@@ -48,7 +50,6 @@ const getBoardById = async (req, res) => {
             return res.status(403).json({ message: 'Not authorized to view this board' });
         }
 
-        // Fetch detailed member info (emails)
         const memberDetails = await Promise.all(members.map(async (memberId) => {
             const user = await User.findById(memberId);
             return user ? { id: user.id, email: user.email } : { id: memberId, email: 'Unknown' };
@@ -110,6 +111,7 @@ const inviteMember = async (req, res) => {
     try {
         const { id } = req.params;
         const { email } = req.body;
+        const io = req.app.get('io');
 
         if (!email) {
             return res.status(400).json({ message: 'User email is required' });
@@ -133,9 +135,29 @@ const inviteMember = async (req, res) => {
             return res.status(400).json({ message: 'User is already a member of this board' });
         }
 
-        await Board.addMember(id, userToInvite.id);
+        const inviter = await User.findById(req.user.uid);
 
-        res.status(200).json({ message: 'Member invited successfully', memberId: userToInvite.id });
+        const notification = await createNotification({
+            userId: userToInvite.id,
+            type: 'board_invite',
+            title: 'Board Invitation',
+            message: `${inviter?.email || 'Someone'} invited you to join board "${board.name}"`,
+            data: {
+                boardId: id,
+                boardName: board.name,
+                senderId: req.user.uid,
+                senderEmail: inviter?.email
+            },
+            requiresAction: true
+        }, io);
+
+        sendBoardInviteEmail(email, inviter?.email, board.name, id);
+
+        res.status(200).json({
+            message: 'Invitation sent successfully',
+            invitedUserId: userToInvite.id,
+            notificationId: notification.id
+        });
     } catch (error) {
         console.error('Error inviting member:', error);
         res.status(500).json({ message: 'Server error inviting member' });

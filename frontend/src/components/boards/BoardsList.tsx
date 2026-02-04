@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react'
-import { Card, Button, Modal, Input, Form, message, Spin } from 'antd'
+import { useEffect, useState } from 'react'
+import { Card, Button, Modal, Input, Form, message, Skeleton } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import { boardService } from '../../services/boardService'
 import type { Board } from '../../types/board.types'
@@ -9,6 +9,7 @@ const BoardsList = () => {
     const [boards, setBoards] = useState<Board[]>([]);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [fetching, setFetching] = useState(true);
     const [form] = Form.useForm();
 
     const navigate = useNavigate();
@@ -18,12 +19,15 @@ const BoardsList = () => {
     }, []);
 
     const fetchBoards = async () => {
+        setFetching(true);
         try {
             const data = await boardService.getAllBoards();
             setBoards(data);
         } catch (error) {
             console.error(error);
             message.error('Failed to load boards');
+        } finally {
+            setFetching(false);
         }
     };
 
@@ -43,9 +47,11 @@ const BoardsList = () => {
         }
     };
 
-    if (loading) {
-        return <div className='flex justify-center items-center h-screen'><Spin size='large' /></div>
-    }
+    const SkeletonCard = () => (
+        <Card className='w-full !border-2 !border-gray-700 bg-dark-header'>
+            <Skeleton active paragraph={{ rows: 2 }} />
+        </Card>
+    );
 
     return (
         <div>
@@ -54,28 +60,38 @@ const BoardsList = () => {
             </div>
 
             <div className='w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6'>
-                {boards.map(board => (
-                    <Card
-                        key={board.id}
-                        title={board.name}
-                        className='w-full shadow-sm !border-2 !border-gray-700 hover:!shadow-lg hover:text-gray-500 hover:!border-blue-500 hover:!border-2 transition-shadow cursor-pointer bg-dark-header'
-                        onClick={() => navigate(`/board/${board.id}`)}
-                    >
-                        <p className="truncate">{board.description || 'No description'}</p>
-                    </Card>
-                ))}
+                {fetching ? (
+                    <>
+                        <SkeletonCard />
+                        <SkeletonCard />
+                        <SkeletonCard />
+                        <SkeletonCard />
+                    </>
+                ) : (
+                    <>
+                        {boards.map(board => (
+                            <Card
+                                key={board.id}
+                                title={board.name}
+                                className='w-full shadow-sm !border-2 !border-gray-700 hover:!shadow-lg hover:text-gray-500 hover:!border-blue-500 hover:!border-2 transition-shadow cursor-pointer bg-dark-header'
+                                onClick={() => navigate(`/board/${board.id}`)}
+                            >
+                                <p className="truncate">{board.description || 'No description'}</p>
+                            </Card>
+                        ))}
 
-                <div
-                    onClick={() => setIsModalOpen(true)}
-                    className='h-auto min-h-[150px] border-2 border-gray-600 rounded-lg flex flex-col justify-center items-center cursor-pointer hover:border-gray-500 hover:text-gray-500 transition-colors bg-transparent text-gray-500'
-                >
-                    <PlusOutlined className="text-2xl mb-2" />
-                    <span className="font-medium">Create new board</span>
-                </div>
+                        <div
+                            onClick={() => setIsModalOpen(true)}
+                            className='h-auto min-h-[150px] border-2 border-gray-600 rounded-lg flex flex-col justify-center items-center cursor-pointer hover:border-gray-500 hover:text-gray-500 transition-colors bg-transparent text-gray-500'
+                        >
+                            <PlusOutlined className="text-2xl mb-2" />
+                            <span className="font-medium">Create new board</span>
+                        </div>
+                    </>
+                )}
             </div>
 
 
-            {/* Create Board Modal */}
             <Modal
                 title="Create New Board"
                 open={isModalOpen}

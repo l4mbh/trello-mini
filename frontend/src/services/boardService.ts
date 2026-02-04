@@ -35,7 +35,7 @@ export const boardService = {
     },
 
     inviteMember: async (boardId: string, email: string) => {
-        const response = await axios.post(`${API_URL}/${boardId}/invite`, { email }, getAuthHeader());
+        const response = await axios.post(`${API_URL}/${boardId}/invite`, { emailMember: email }, getAuthHeader());
         return response.data;
     }
 };

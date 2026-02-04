@@ -5,23 +5,16 @@ const {
     getBoards,
     getBoardById,
     updateBoard,
-    deleteBoard,
-    inviteMember
+    deleteBoard
 } = require('../controllers/boardController');
 
 const router = express.Router();
 
-router.use(protect); //authentication middleware to all routes
+router.use(protect);
 
-
-// Board Routes
 router.route('/')
     .post(createBoard)
     .get(getBoards);
-
-// Member management
-router.route('/:id/invite')
-    .post(inviteMember);
 
 router.route('/:id')
     .get(getBoardById)
