@@ -26,7 +26,12 @@ app.get('/', (req, res) => {
 
 // Routes
 const authRoutes = require('./routes/authRoutes');
+const boardRoutes = require('./routes/boardRoutes');
+
 app.use('/auth', authRoutes);
+app.use('/boards', boardRoutes);
+
+// Socket.io
 io.on('connection', (socket) => {
     console.log('New client connected', socket.id);
 

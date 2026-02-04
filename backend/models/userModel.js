@@ -2,9 +2,12 @@ const admin = require('../config/firebase');
 const db = admin.firestore();
 
 class User {
-    constructor(email) {
-        this.email = email;
-        this.createdAt = new Date();
+    static async findById(id) {
+        const doc = await db.collection('users').doc(id).get();
+        if (!doc.exists) {
+            return null;
+        }
+        return { id: doc.id, ...doc.data() };
     }
 
     static async findByEmail(email) {

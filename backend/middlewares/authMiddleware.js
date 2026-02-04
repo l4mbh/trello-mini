@@ -11,12 +11,19 @@ const protect = async (req, res, next) => {
         try {
             token = req.headers.authorization.split(' ')[1];
 
-            const decodedToken = await admin.auth().verifyIdToken(token);
+            const decoded = jwt.verify(token, process.env.JWT_SECRET || 'lambh@9982222');
 
-            req.user = decodedToken;
+            // Map the custom JWT 'id' to 'uid' to match typical Firebase structure 
+            // and keep controllers compatible if they use req.user.uid
+            req.user = {
+                uid: decoded.id,
+                email: decoded.email,
+                ...decoded
+            };
+
             next();
         } catch (error) {
-            console.error(error);
+            console.error('Auth Middleware Error:', error.message);
             res.status(401).json({ message: 'Not authorized, token failed' });
         }
     }
