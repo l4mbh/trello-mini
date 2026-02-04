@@ -117,7 +117,7 @@ exports.signin = async (req, res) => {
             process.env.JWT_SECRET || 'lambh@9982222',
             { expiresIn: '1d' }
         );
-
+        // otp code is deleted after use
         await db.collection('verificationCodes').doc(email).delete();
 
         res.status(200).json({ accessToken });

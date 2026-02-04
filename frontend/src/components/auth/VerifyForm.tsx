@@ -1,6 +1,6 @@
 import { Button, Form, Input, message } from 'antd';
 import React, { useState } from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { authService } from '../../services/authService';
 
 const VerifyForm = () => {
@@ -27,7 +27,7 @@ const VerifyForm = () => {
                 const errorMessage = signinError.response?.data?.error;
                 if (errorMessage && errorMessage.includes('User not found')) {
                     const signupResponse = await authService.signup(email, values.code);
-                    // Use the token returned from signup
+                    // set token to local storage
                     if (signupResponse.accessToken) {
                         localStorage.setItem('accessToken', signupResponse.accessToken);
                     }

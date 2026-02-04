@@ -1,1 +1,6 @@
 @import "tailwindcss";
+
+@theme {
+    --color-dark-header: #242A30;
+    --color-dark-bg: #2F3840;
+}
