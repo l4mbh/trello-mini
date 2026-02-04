@@ -11,22 +11,22 @@ const app = express();
 const server = http.createServer(app);
 const io = socketIo(server, {
     cors: {
-        origin: '*', // Allow all origins for now, restrict in production
+        origin: '*',
         methods: ['GET', 'POST']
     }
 });
 
-// Middlewares
 app.use(morgan('dev'));
 app.use(express.json());
 app.use(cors());
 
-// Routes Placeholder
 app.get('/', (req, res) => {
     res.send('API is running...');
 });
 
-// Socket.io connection
+// Routes
+const authRoutes = require('./routes/authRoutes');
+app.use('/auth', authRoutes);
 io.on('connection', (socket) => {
     console.log('New client connected', socket.id);
 

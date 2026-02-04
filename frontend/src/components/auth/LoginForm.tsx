@@ -1,12 +1,25 @@
-import { Button, Form, Image, Input } from 'antd';
+import { Button, Form, Image, Input, message } from 'antd';
 import logo from '../../assets/skipli-logo.png';
 import { useNavigate } from 'react-router-dom';
+import { authService } from '../../services/authService';
+import { useState } from 'react';
 
 export const LoginForm = () => {
     const navigate = useNavigate();
+    const [loading, setLoading] = useState(false);
 
-    const handleSubmit = () => {
-        navigate('/verify');
+    const handleSubmit = async (values: { email: string }) => {
+        setLoading(true);
+        try {
+            await authService.sendVerificationCode(values.email);
+            message.success('Verification code sent to your email!');
+            navigate(`/verify?email=${encodeURIComponent(values.email)}`);
+        } catch (error: any) {
+            console.error(error);
+            message.error(error.response?.data?.error || 'Failed to send code. Please try again.');
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -25,7 +38,7 @@ export const LoginForm = () => {
                     <Input type="email" placeholder="Enter your email" className="w-full h-10 rounded-md border border-gray-300 p-2" />
                 </Form.Item>
                 <Form.Item className="!w-full !max-w-full mb-0">
-                    <Button type="primary" size="large" className='w-full rounded-md' htmlType="submit">Login</Button>
+                    <Button type="primary" size="large" className='w-full rounded-md' htmlType="submit" loading={loading}>Login</Button>
                 </Form.Item>
             </Form>
         </div>

@@ -1,7 +1,6 @@
 const jwt = require('jsonwebtoken');
 const admin = require('../config/firebase');
 
-// Middleware to verify custom JWT
 const protect = async (req, res, next) => {
     let token;
 
@@ -12,10 +11,6 @@ const protect = async (req, res, next) => {
         try {
             token = req.headers.authorization.split(' ')[1];
 
-            // Assuming we use a secret for custom JWTs
-            // const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-            // If using Firebase ID Tokens:
             const decodedToken = await admin.auth().verifyIdToken(token);
 
             req.user = decodedToken;
