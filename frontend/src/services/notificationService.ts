@@ -1,14 +1,10 @@
 import axios from 'axios';
 import type { Notification, NotificationActionPayload, UnreadCountResponse } from '../types/notification.types';
 import socketService from './socketService';
+import { utils } from './utils';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const API_URL = import.meta.env.VITE_API_URL;
 const NOTIFICATION_URL = `${API_URL}/notifications`;
-
-const getAuthHeader = () => {
-    const token = localStorage.getItem('accessToken');
-    return { headers: { Authorization: `Bearer ${token}` } };
-};
 
 type NotificationCallback = (notification: Notification) => void;
 
@@ -22,21 +18,21 @@ class NotificationService {
         if (options?.includeRead !== undefined) params.append('includeRead', options.includeRead.toString());
 
         const url = params.toString() ? `${NOTIFICATION_URL}?${params}` : NOTIFICATION_URL;
-        const response = await axios.get(url, getAuthHeader());
+        const response = await axios.get(url, utils.getAuthHeader());
         return response.data;
     }
 
     async getUnreadCount(): Promise<number> {
-        const response = await axios.get<UnreadCountResponse>(`${NOTIFICATION_URL}/unread-count`, getAuthHeader());
+        const response = await axios.get<UnreadCountResponse>(`${NOTIFICATION_URL}/unread-count`, utils.getAuthHeader());
         return response.data.count;
     }
 
     async markAsRead(notificationId: string): Promise<void> {
-        await axios.put(`${NOTIFICATION_URL}/${notificationId}/read`, {}, getAuthHeader());
+        await axios.put(`${NOTIFICATION_URL}/${notificationId}/read`, {}, utils.getAuthHeader());
     }
 
     async markAllAsRead(): Promise<void> {
-        await axios.put(`${NOTIFICATION_URL}/mark-all-read`, {}, getAuthHeader());
+        await axios.put(`${NOTIFICATION_URL}/mark-all-read`, {}, utils.getAuthHeader());
     }
 
     async handleAction(notificationId: string, action: 'accept' | 'decline'): Promise<Notification> {
@@ -44,13 +40,13 @@ class NotificationService {
         const response = await axios.post(
             `${NOTIFICATION_URL}/${notificationId}/action`,
             payload,
-            getAuthHeader()
+            utils.getAuthHeader()
         );
         return response.data.notification;
     }
 
     async deleteNotification(notificationId: string): Promise<void> {
-        await axios.delete(`${NOTIFICATION_URL}/${notificationId}`, getAuthHeader());
+        await axios.delete(`${NOTIFICATION_URL}/${notificationId}`, utils.getAuthHeader());
     }
 
     setupSocketListeners(): void {

@@ -1,8 +1,10 @@
 import React, { useState } from 'react'
 import type { Board } from '../../types/board.types'
-import { Button, Modal, Form, Input, message } from 'antd';
-import { UserAddOutlined } from '@ant-design/icons';
+import { Button, Modal, Form, Input, message, Card } from 'antd';
+import { UserAddOutlined, PlusOutlined } from '@ant-design/icons';
 import { boardService } from '../../services/boardService';
+import CardList from '../cards/CardList';
+import { CreateCardModal } from '../cards/CreateCardModal';
 
 interface BoardDetailProps {
     board: Board;
@@ -11,7 +13,9 @@ interface BoardDetailProps {
 
 const BoardDetail: React.FC<BoardDetailProps> = ({ board, onMemberAdded }) => {
     const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+    const [isCreateCardModalOpen, setIsCreateCardModalOpen] = useState(false);
     const [inviteLoading, setInviteLoading] = useState(false);
+    const [refreshCards, setRefreshCards] = useState(0);
     const [form] = Form.useForm();
 
     const handleInvite = async (values: { email: string }) => {
@@ -33,6 +37,10 @@ const BoardDetail: React.FC<BoardDetailProps> = ({ board, onMemberAdded }) => {
         }
     };
 
+    const handleCardSuccess = () => {
+        setRefreshCards(prev => prev + 1);
+    };
+
     return (
         <div className='flex-1 h-full overflow-y-auto bg-dark-bg p-4 text-white'>
             <div className='flex justify-between items-center mb-4 bg-gray-700 p-4 rounded shadow-sm'>
@@ -40,10 +48,26 @@ const BoardDetail: React.FC<BoardDetailProps> = ({ board, onMemberAdded }) => {
                     <h1 className="text-3xl font-bold !mb-0">{board.name}</h1>
                     <p className="text-gray-400 text-sm !mb-0">{board.description || ''}</p>
                 </div>
-                <Button type="default" icon={<UserAddOutlined />} onClick={() => setIsInviteModalOpen(true)}>
-                    Invite Member
-                </Button>
+                <div className="flex gap-2">
+                    <Button type="primary" icon={<PlusOutlined />} onClick={() => setIsCreateCardModalOpen(true)}>
+                        Create Card
+                    </Button>
+                    <Button type="default" icon={<UserAddOutlined />} onClick={() => setIsInviteModalOpen(true)}>
+                        Invite Member
+                    </Button>
+                </div>
             </div>
+            <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4'>
+                <CardList boardId={board.id} refreshTrigger={refreshCards} />
+            </div>
+
+            {/* Create Card Modal */}
+            <CreateCardModal
+                boardId={board.id}
+                open={isCreateCardModalOpen}
+                onClose={() => setIsCreateCardModalOpen(false)}
+                onSuccess={handleCardSuccess}
+            />
 
             {/* Invite Modal */}
             <Modal
