@@ -2,21 +2,32 @@ import React, { useState, useEffect } from 'react';
 import { Card, message, Skeleton, Button } from 'antd';
 import { EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { cardService } from '../../services/cardService';
+import { taskService } from '../../services/taskService';
 import type { Card as CardType } from '../../types/card.types';
+import type { Task } from '../../types/task.types';
 import { UpdateCardModal } from './UpdateCardModal';
 import { CreateCardModal } from './CreateCardModal';
+import CreateTaskModal from '../tasks/CreateTaskModal';
+import TaskList from '../tasks/TaskList';
 
 interface CardListProps {
     boardId: string;
     refreshTrigger?: number;
 }
 
+interface CardWithTasks extends CardType {
+    tasks: Task[];
+    tasksLoading: boolean;
+}
+
 const CardList: React.FC<CardListProps> = ({ boardId, refreshTrigger = 0 }) => {
-    const [cards, setCards] = useState<CardType[]>([]);
+    const [cards, setCards] = useState<CardWithTasks[]>([]);
     const [loading, setLoading] = useState(true);
     const [selectedCard, setSelectedCard] = useState<CardType | null>(null);
     const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [isCreateTaskModalOpen, setIsCreateTaskModalOpen] = useState(false);
+    const [selectedCardForTask, setSelectedCardForTask] = useState<CardType | null>(null);
 
     useEffect(() => {
         fetchCards();
@@ -26,7 +37,31 @@ const CardList: React.FC<CardListProps> = ({ boardId, refreshTrigger = 0 }) => {
         setLoading(true);
         try {
             const data = await cardService.getCards(boardId);
-            setCards(data);
+            const cardsWithTasks: CardWithTasks[] = data.map(card => ({
+                ...card,
+                tasks: [],
+                tasksLoading: true
+            }));
+            setCards(cardsWithTasks);
+
+            // Fetch tasks for each card
+            cardsWithTasks.forEach(async (card, index) => {
+                try {
+                    const tasks = await taskService.getTasks(boardId, card.id);
+                    setCards(prev => {
+                        const updated = [...prev];
+                        updated[index] = { ...updated[index], tasks, tasksLoading: false };
+                        return updated;
+                    });
+                } catch (error) {
+                    console.error(`Error fetching tasks for card ${card.id}:`, error);
+                    setCards(prev => {
+                        const updated = [...prev];
+                        updated[index] = { ...updated[index], tasks: [], tasksLoading: false };
+                        return updated;
+                    });
+                }
+            });
         } catch (error) {
             console.error(error);
             message.error('Failed to load cards');
@@ -52,11 +87,33 @@ const CardList: React.FC<CardListProps> = ({ boardId, refreshTrigger = 0 }) => {
 
     const handleAddNewTask = (e: React.MouseEvent, card: CardType) => {
         e.stopPropagation();
-        message.info(`Add new task to card: ${card.name}`);
+        setSelectedCardForTask(card);
+        setIsCreateTaskModalOpen(true);
     };
 
     const handleCreateNewCard = () => {
         setIsCreateModalOpen(true);
+    };
+
+    const handleTaskCreated = async () => {
+        // Refresh tasks for the specific card
+        if (selectedCardForTask) {
+            const cardIndex = cards.findIndex(c => c.id === selectedCardForTask.id);
+            if (cardIndex !== -1) {
+                try {
+                    const tasks = await taskService.getTasks(boardId, selectedCardForTask.id);
+                    setCards(prev => {
+                        const updated = [...prev];
+                        updated[cardIndex] = { ...updated[cardIndex], tasks, tasksLoading: false };
+                        return updated;
+                    });
+                    message.success('Task created successfully');
+                } catch (error) {
+                    console.error('Error refreshing tasks:', error);
+                    message.error('Failed to refresh tasks');
+                }
+            }
+        }
     };
 
     if (loading) {
@@ -110,6 +167,11 @@ const CardList: React.FC<CardListProps> = ({ boardId, refreshTrigger = 0 }) => {
                         </Button>
                     ]}
                 >
+                    {card.tasksLoading ? (
+                        <Skeleton active paragraph={{ rows: 1 }} />
+                    ) : (
+                        <TaskList cardId={card.id} boardId={boardId} tasks={card.tasks} />
+                    )}
                 </Card>
             ))}
 
@@ -135,6 +197,20 @@ const CardList: React.FC<CardListProps> = ({ boardId, refreshTrigger = 0 }) => {
                 onClose={() => setIsCreateModalOpen(false)}
                 onSuccess={handleUpdateSuccess}
             />
+
+            {selectedCardForTask && (
+                <CreateTaskModal
+                    open={isCreateTaskModalOpen}
+                    onClose={() => {
+                        setIsCreateTaskModalOpen(false);
+                        setSelectedCardForTask(null);
+                    }}
+                    onTaskCreated={handleTaskCreated}
+                    onCreate={async (payload) => {
+                        await taskService.createTask(boardId, selectedCardForTask.id, payload);
+                    }}
+                />
+            )}
         </>
     );
 };

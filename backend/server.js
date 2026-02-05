@@ -30,12 +30,14 @@ const boardRoutes = require('./routes/boardRoutes');
 const createNotificationRoutes = require('./routes/notificationRoutes');
 const createInvitationRoutes = require('./routes/invitationRoutes');
 const cardRoutes = require('./routes/cardRoutes');
+const createTaskRoutes = require('./routes/taskRoutes');
 
 app.use('/auth', authRoutes);
 app.use('/boards', boardRoutes);
 app.use('/boards', createInvitationRoutes(io));
 app.use('/notifications', createNotificationRoutes(io));
 app.use('/', cardRoutes);
+app.use('/', createTaskRoutes(io));
 
 io.on('connection', (socket) => {
     console.log('New client connected', socket.id);
