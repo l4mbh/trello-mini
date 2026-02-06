@@ -15,6 +15,15 @@ export const authService = {
         const response = await axios.post(`${API_URL}/signup`, { email, verificationCode });
         if (response.data.accessToken) {
             localStorage.setItem('accessToken', response.data.accessToken);
+            // Decode and store userId
+            try {
+                const decoded: any = jwtDecode(response.data.accessToken);
+                if (decoded.id) {
+                    localStorage.setItem('userId', decoded.id);
+                }
+            } catch (error) {
+                console.error('Error decoding token:', error);
+            }
         }
         return response.data;
     },
@@ -23,12 +32,22 @@ export const authService = {
         const response = await axios.post(`${API_URL}/signin`, { email, verificationCode });
         if (response.data.accessToken) {
             localStorage.setItem('accessToken', response.data.accessToken);
+            // Decode and store userId
+            try {
+                const decoded: any = jwtDecode(response.data.accessToken);
+                if (decoded.id) {
+                    localStorage.setItem('userId', decoded.id);
+                }
+            } catch (error) {
+                console.error('Error decoding token:', error);
+            }
         }
         return response.data;
     },
 
     logout: () => {
         localStorage.removeItem('accessToken');
+        localStorage.removeItem('userId');
     },
 
     getCurrentUser: (): User | null => {

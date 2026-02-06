@@ -1,24 +1,27 @@
 const express = require('express');
-const router = express.Router();
 const { protect } = require('../middlewares/authMiddleware');
 const {
     createCard,
     getCards,
     getCardById,
-    getCardsByUser,
     updateCard,
     deleteCard
 } = require('../controllers/cardController');
 
-// All routes require authentication
-router.use(protect);
+const createCardRoutes = (io) => {
+    const router = express.Router();
 
-// Card routes
-router.post('/boards/:boardId/cards', createCard);
-router.get('/boards/:boardId/cards', getCards);
-router.get('/boards/:boardId/cards/user/:userId', getCardsByUser);
-router.get('/boards/:boardId/cards/:id', getCardById);
-router.put('/boards/:boardId/cards/:id', updateCard);
-router.delete('/boards/:boardId/cards/:id', deleteCard);
+    // All routes require authentication
+    router.use(protect);
 
-module.exports = router;
+    // Card routes
+    router.post('/boards/:boardId/cards', createCard(io));
+    router.get('/boards/:boardId/cards', getCards);
+    router.get('/boards/:boardId/cards/:id', getCardById);
+    router.put('/boards/:boardId/cards/:id', updateCard(io));
+    router.delete('/boards/:boardId/cards/:id', deleteCard(io));
+
+    return router;
+};
+
+module.exports = createCardRoutes;

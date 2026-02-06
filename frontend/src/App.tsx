@@ -5,6 +5,8 @@ import { VerifyPage } from './pages/auth/VerifyPage';
 import Dashboard from './pages/dashboard';
 import MainLayout from './layouts/MainLayout';
 import { BoardDetailPage } from './pages/boards/BoardDetailPage';
+import { ProtectedRoute } from './components/auth/ProtectedRoute';
+import { PublicRoute } from './components/auth/PublicRoute';
 
 function App() {
     return (
@@ -40,11 +42,20 @@ function App() {
         >
             <BrowserRouter>
                 <Routes>
-                    <Route path="/login" element={<LoginPage />} />
-                    <Route path="/verify" element={<VerifyPage />} />
-                    <Route path="/dashboard" element={<MainLayout><Dashboard /></MainLayout>} />
-                    <Route path="/board/:id" element={<MainLayout><BoardDetailPage /></MainLayout>} />
-                    <Route path="/" element={<Navigate to="/login" replace />} />
+                    {/*redirect to dashboard if already logged in */}
+                    <Route element={<PublicRoute />}>
+                        <Route path="/login" element={<LoginPage />} />
+                        <Route path="/verify" element={<VerifyPage />} />
+                    </Route>
+
+                    {/* redirect to login if not logged in */}
+                    <Route element={<ProtectedRoute />}>
+                        <Route path="/dashboard" element={<MainLayout><Dashboard /></MainLayout>} />
+                        <Route path="/board/:id" element={<MainLayout><BoardDetailPage /></MainLayout>} />
+                    </Route>
+
+                    {/* redirect to dashboard if logged in */}
+                    <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 </Routes>
             </BrowserRouter>
         </ConfigProvider>

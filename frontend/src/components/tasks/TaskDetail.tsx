@@ -1,5 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { Modal, Avatar, Button, Input, List, Typography, Card, Space, Divider, message, Spin } from 'antd';
+import {
+    Modal,
+    Input,
+    Button,
+    Typography,
+    message,
+    Avatar,
+    Tooltip,
+    Select,
+    Skeleton,
+    List,
+    Divider,
+    Card,
+    Space,
+    Badge,
+    Dropdown,
+    type MenuProps
+} from 'antd';
 import {
     BranchesOutlined,
     PullRequestOutlined,
@@ -8,11 +25,12 @@ import {
     PlusOutlined,
     EditOutlined,
     CheckOutlined,
-    CloseOutlined
+    CloseOutlined,
+    UserOutlined,
+    DownOutlined
 } from '@ant-design/icons';
 import type { Task, Comment } from '../../types/task.types';
 import { taskService } from '../../services/taskService';
-import CardMembersModal from './CardMembersModal';
 import AssignedMembersModal from './AssignedMembersModal';
 
 const { Title, Text, Paragraph } = Typography;
@@ -36,11 +54,12 @@ interface User {
 const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, cardId }) => {
     const [comment, setComment] = useState('');
     const [comments, setComments] = useState<Comment[]>([]);
-    const [assignedMembers, setAssignedMembers] = useState<string[]>([]);
-    const [isCardMembersModalOpen, setIsCardMembersModalOpen] = useState(false);
+    const [assignedMembers, setAssignedMembers] = useState<User[]>([]);
     const [isAssignedUsersModalOpen, setIsAssignedUsersModalOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [commentsLoading, setCommentsLoading] = useState(false);
+    const [currentTask, setCurrentTask] = useState<Task | null>(task);
+    const [taskLoading, setTaskLoading] = useState(false);
 
     // Inline editing states
     const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -48,26 +67,46 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
     const [isEditingDescription, setIsEditingDescription] = useState(false);
     const [editedDescription, setEditedDescription] = useState('');
 
+
+    // Fetch fresh task data when modal opens to get ownerEmail
     useEffect(() => {
-        if (task && open && boardId && cardId) {
+        const fetchTaskData = async () => {
+            if (open && task && boardId && cardId) {
+                setTaskLoading(true);
+                try {
+                    const freshTask = await taskService.getTaskById(boardId, cardId, task.id);
+                    setCurrentTask(freshTask);
+                } catch (error) {
+                    console.error('Error fetching task:', error);
+                    setCurrentTask(task);
+                } finally {
+                    setTaskLoading(false);
+                }
+            }
+        };
+        fetchTaskData();
+    }, [open, task, boardId, cardId]);
+
+    useEffect(() => {
+        if (currentTask && open && boardId && cardId) {
             fetchComments();
             fetchAssignedMembers();
         }
-    }, [task, open, boardId, cardId]);
+    }, [currentTask, open, boardId, cardId]);
 
     useEffect(() => {
-        if (task) {
-            setEditedTitle(task.title);
-            setEditedDescription(task.description || '');
+        if (currentTask) {
+            setEditedTitle(currentTask.title);
+            setEditedDescription(currentTask.description || '');
         }
-    }, [task]);
+    }, [currentTask]);
 
     const fetchComments = async () => {
-        if (!task || !boardId || !cardId) return;
+        if (!currentTask || !boardId || !cardId) return;
         setCommentsLoading(true);
         try {
-            const data = await taskService.getComments(boardId, cardId, task.id);
-            setComments(data);
+            const fetchedComments = await taskService.getComments(boardId, cardId, currentTask.id);
+            setComments(fetchedComments);
         } catch (error) {
             console.error('Error fetching comments:', error);
         } finally {
@@ -76,9 +115,9 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
     };
 
     const fetchAssignedMembers = async () => {
-        if (!task || !boardId || !cardId) return;
+        if (!currentTask || !boardId || !cardId) return;
         try {
-            const members = await taskService.getAssignedMembers(boardId, cardId, task.id);
+            const members = await taskService.getAssignedMembers(boardId, cardId, currentTask.id);
             setAssignedMembers(members);
         } catch (error) {
             console.error('Error fetching assigned members:', error);
@@ -86,11 +125,11 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
     };
 
     const handleAddComment = async () => {
-        if (!comment.trim() || !task || !boardId || !cardId) return;
+        if (!comment.trim() || !currentTask || !boardId || !cardId) return;
 
         setLoading(true);
         try {
-            await taskService.addComment(boardId, cardId, task.id, { content: comment });
+            await taskService.addComment(boardId, cardId, currentTask.id, { content: comment });
             message.success('Comment added');
             setComment('');
             await fetchComments();
@@ -103,19 +142,19 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
     };
 
     const handleSaveTitle = async () => {
-        if (!editedTitle.trim() || !task || !boardId || !cardId) {
+        if (!currentTask || !boardId || !cardId || !editedTitle.trim()) {
             message.error('Title cannot be empty');
             return;
         }
 
         setLoading(true);
         try {
-            await taskService.updateTask(boardId, cardId, task.id, { title: editedTitle });
+            await taskService.updateTask(boardId, cardId, currentTask.id, { title: editedTitle });
             message.success('Title updated');
             setIsEditingTitle(false);
             // Update local task object
-            if (task) {
-                task.title = editedTitle;
+            if (currentTask) {
+                setCurrentTask(prev => prev ? { ...prev, title: editedTitle } : null);
             }
         } catch (error: any) {
             console.error('Error updating title:', error);
@@ -126,20 +165,20 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
     };
 
     const handleCancelTitleEdit = () => {
-        setEditedTitle(task?.title || '');
+        setEditedTitle(currentTask?.title || '');
         setIsEditingTitle(false);
     };
 
     const handleSaveDescription = async () => {
-        if (!task || !boardId || !cardId) return;
+        if (!currentTask || !boardId || !cardId) return;
 
         setLoading(true);
         try {
-            await taskService.updateTask(boardId, cardId, task.id, { description: editedDescription });
+            await taskService.updateTask(boardId, cardId, currentTask.id, { description: editedDescription });
             message.success('Description updated');
             setIsEditingDescription(false);
-            if (task) {
-                task.description = editedDescription;
+            if (currentTask) {
+                setCurrentTask(prev => prev ? { ...prev, description: editedDescription } : null);
             }
         } catch (error: any) {
             console.error('Error updating description:', error);
@@ -154,48 +193,35 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
         setIsEditingDescription(false);
     };
 
-    const handleAssignMember = async (email: string) => {
-        console.log('Assign member:', email);
-    };
-
-    const handleUnassignMember = async (memberId: string) => {
-        if (!task || !boardId || !cardId) return;
+    const handleStatusChange = async (value: string) => {
+        if (!currentTask || !boardId || !cardId) return;
 
         try {
-            await taskService.unassignMember(boardId, cardId, task.id, memberId);
-            message.success('Member unassigned');
-            await fetchAssignedMembers();
-        } catch (error: any) {
-            console.error('Error unassigning member:', error);
-            message.error(error.response?.data?.message || 'Failed to unassign member');
+            // Cast value to specific status type if needed, or pass as string if allowed
+            await taskService.updateTask(boardId, cardId, currentTask.id, { status: value as 'new' | 'todo' | 'in-progress' | 'done' });
+
+            // Update local state
+            const updatedTask = { ...currentTask, status: value };
+            setCurrentTask(updatedTask as Task);
+
+            message.success('Status updated successfully');
+        } catch (error) {
+            console.error('Error updating status:', error);
+            message.error('Failed to update status');
         }
     };
 
-    const handleAddCardMember = (email: string) => {
-        console.log('Add card member:', email);
-        message.info('Card member management not yet implemented');
-    };
+    if (!currentTask) return null;
 
-    const handleRemoveCardMember = (memberId: string) => {
-        console.log('Remove card member:', memberId);
-        message.info('Card member management not yet implemented');
-    };
+    const assignedUsers: User[] = assignedMembers.filter(user => user && user.id);
 
-    if (!task) return null;
+    // Permission check for status editing
+    const currentUserId = localStorage.getItem('userId') || '';
+    const isOwner = currentTask.ownerId === currentUserId;
+    const isAssigned = assignedMembers.some(member => member.id === currentUserId);
+    const canEditStatus = isOwner || isAssigned;
 
-    // Dummy card members for now (would come from card data)
-    const dummyCardMembers: User[] = [
-        { id: '1', name: 'John Doe', email: 'john@example.com', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=John' },
-        { id: '2', name: 'Jane Smith', email: 'jane@example.com', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Jane' },
-    ];
-
-    // Convert assigned member IDs to User objects (simplified)
-    const assignedUsers: User[] = assignedMembers.map(id => ({
-        id,
-        name: `User ${id}`,
-        email: `user-${id}@example.com`,
-        avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${id}`
-    }));
+    console.log('Permission Check:', { currentUserId, ownerId: currentTask.ownerId, isOwner, isAssigned, canEditStatus, assignedMembers });
 
     return (
         <>
@@ -206,256 +232,306 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
                 width={1000}
                 className="task-detail-modal"
                 styles={{
-                    body: { padding: 0, maxHeight: 'calc(100vh - 200px)', overflowY: 'auto' }
+                    body: { padding: 0, maxHeight: 'calc(100vh - 200px)', overflowY: 'auto', scrollbarWidth: 'none', }
                 }}
             >
-                {/* Custom Header */}
-                <div className="p-6 border-b border-gray-700">
-                    {/* Title with inline editing */}
-                    {isEditingTitle ? (
-                        <div className="flex items-center mb-2">
-                            <Input
-                                value={editedTitle}
-                                onChange={(e) => setEditedTitle(e.target.value)}
-                                onPressEnter={handleSaveTitle}
-                                autoFocus
-                                className="flex-1"
-                            />
-                            <Button
-                                type="primary"
-                                icon={<CheckOutlined />}
-                                onClick={handleSaveTitle}
-                                loading={loading}
-                            />
-                            <Button
-                                icon={<CloseOutlined />}
-                                onClick={handleCancelTitleEdit}
-                            />
-                        </div>
-                    ) : (
-                        <div
-                            className="flex items-center mb-2 cursor-pointer !border !border-gray-100 hover:!border-gray-600 p-1 rounded"
-                            onClick={() => setIsEditingTitle(true)}
-                        >
-                            <Title level={3} className="!mb-0 flex-1">{task.title}</Title>
-                            <EditOutlined className="text-gray-400" />
-                        </div>
-                    )}
-
-                    <Text className="text-gray-400 text-sm">
-                        in card <span className="text-blue-400 font-medium">Card Name</span>
-                    </Text>
-
-                    {/* Card Members Section */}
-                    <div className="mt-4 flex items-center gap-3">
-                        <Text className="text-gray-400 text-sm">Card Members:</Text>
-                        <Avatar.Group maxCount={3}>
-                            {dummyCardMembers.map(member => (
-                                <Avatar key={member.id} src={member.avatar} />
-                            ))}
-                        </Avatar.Group>
-                        <Button
-                            type="text"
-                            size="small"
-                            icon={<PlusOutlined />}
-                            onClick={() => setIsCardMembersModalOpen(true)}
-                            className="text-blue-400 hover:text-blue-300"
-                        >
-                            Manage
-                        </Button>
+                {taskLoading ? (
+                    <div className="p-6">
+                        <Skeleton active paragraph={{ rows: 8 }} />
                     </div>
-                </div>
-
-                {/* Main Content */}
-                <div className="p-6">
-                    <div className="grid grid-cols-3 gap-6">
-                        {/* Left Column - Main Details */}
-                        <div className="col-span-2 space-y-6">
-                            {/* Description with inline editing */}
-                            <div>
-                                <div className="flex items-center justify-between mb-2">
-                                    <Title level={5} className="!mb-0">Description</Title>
-                                    {!isEditingDescription && (
-                                        <Button
-                                            type="text"
-                                            size="small"
-                                            icon={<EditOutlined />}
-                                            onClick={() => setIsEditingDescription(true)}
-                                        >
-                                            Edit
-                                        </Button>
-                                    )}
-                                </div>
-                                {isEditingDescription ? (
-                                    <div className="space-y-2">
-                                        <TextArea
-                                            value={editedDescription}
-                                            onChange={(e) => setEditedDescription(e.target.value)}
-                                            autoSize={{ minRows: 3, maxRows: 8 }}
-                                            autoFocus
-                                        />
-                                        <div className="flex gap-2">
-                                            <Button
-                                                type="primary"
-                                                onClick={handleSaveDescription}
-                                                loading={loading}
-                                            >
-                                                Save
-                                            </Button>
-                                            <Button onClick={handleCancelDescriptionEdit}>
-                                                Cancel
-                                            </Button>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <div
-                                        className="cursor-pointer !border !border-gray-100 hover:!border-gray-600 p-3 rounded min-h-[60px]"
-                                        onClick={() => setIsEditingDescription(true)}
-                                    >
-                                        <Paragraph className="text-gray-300 !mb-0">
-                                            {task.description || 'Click to add description...'}
-                                        </Paragraph>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Comments Section */}
-                            <div>
-                                <Title level={5}>Comments</Title>
-                                <div className="space-y-4">
-                                    <div className="flex gap-2">
-                                        <TextArea
-                                            value={comment}
-                                            onChange={(e) => setComment(e.target.value)}
-                                            placeholder="Write a comment..."
-                                            autoSize={{ minRows: 2, maxRows: 4 }}
-                                        />
-                                        <Button
-                                            type="primary"
-                                            onClick={handleAddComment}
-                                            loading={loading}
-                                        >
-                                            Comment
-                                        </Button>
-                                    </div>
-
-                                    {commentsLoading ? (
-                                        <div className="text-center py-4">
-                                            <Spin />
-                                        </div>
-                                    ) : (
-                                        <List
-                                            dataSource={comments}
-                                            locale={{ emptyText: 'No comments yet' }}
-                                            renderItem={(comment) => (
-                                                <List.Item className="!border-gray-700">
-                                                    <List.Item.Meta
-                                                        avatar={
-                                                            <Avatar src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${comment.userEmail}`} />
-                                                        }
-                                                        title={<Text className="text-gray-300">{comment.userEmail}</Text>}
-                                                        description={
-                                                            <Text className="text-gray-400">{comment.content}</Text>
-                                                        }
-                                                    />
-                                                </List.Item>
-                                            )}
-                                        />
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Right Column - Sidebar */}
-                        <div className="space-y-4">
-                            {/* Assigned To */}
-                            <div>
-                                <div className="flex items-center justify-between mb-2">
-                                    <Text className="text-gray-400 font-medium">Assigned To</Text>
+                ) : (
+                    <>
+                        {/* Custom Header */}
+                        <div className="p-6 border-b border-gray-700">
+                            {/* Title with inline editing */}
+                            {isEditingTitle ? (
+                                <div className="flex items-center mb-2">
+                                    <Input
+                                        value={editedTitle}
+                                        onChange={(e) => setEditedTitle(e.target.value)}
+                                        onPressEnter={handleSaveTitle}
+                                        autoFocus
+                                        className="flex-1"
+                                    />
                                     <Button
-                                        type="text"
-                                        size="small"
-                                        icon={<PlusOutlined />}
-                                        onClick={() => setIsAssignedUsersModalOpen(true)}
-                                        className="text-blue-400"
+                                        type="primary"
+                                        icon={<CheckOutlined />}
+                                        onClick={handleSaveTitle}
+                                        loading={loading}
+                                    />
+                                    <Button
+                                        icon={<CloseOutlined />}
+                                        onClick={handleCancelTitleEdit}
                                     />
                                 </div>
+                            ) : (
                                 <div
-                                    className="cursor-pointer"
-                                    onClick={() => setIsAssignedUsersModalOpen(true)}
+                                    className="flex items-center mb-2 cursor-pointer !border !border-transparent hover:!border-gray-600 p-1 rounded"
+                                    onClick={() => setIsEditingTitle(true)}
                                 >
-                                    {assignedUsers.length > 0 ? (
-                                        <Avatar.Group maxCount={3}>
-                                            {assignedUsers.map(user => (
-                                                <Avatar key={user.id} src={user.avatar} />
-                                            ))}
-                                        </Avatar.Group>
-                                    ) : (
-                                        <Text className="text-gray-500 text-sm">No one assigned</Text>
-                                    )}
+                                    <Title level={3} className="!mb-0 flex-1">{currentTask.title}</Title>
+                                    <EditOutlined className="text-gray-400" />
+                                </div>
+                            )}
+
+                            <Text className="text-gray-400 text-sm">
+                                in card <span className="text-blue-400 font-medium">Card Name</span>
+                            </Text>
+                            <br />
+                            <Text className="!text-gray-400 !text-xs">
+                                Created by <span className="text-blue-400 font-medium">{currentTask.ownerEmail} </span>
+                                <span>on </span>
+                                {(() => {
+                                    console.log('task.createdAt:', currentTask.createdAt, 'type:', typeof currentTask.createdAt);
+                                    if (!currentTask.createdAt) return 'Date unavailable';
+                                    const date = new Date(currentTask.createdAt);
+                                    return isNaN(date.getTime())
+                                        ? 'Date unavailable'
+                                        : date.toLocaleString('en-US', {
+                                            year: 'numeric',
+                                            month: 'short',
+                                            day: 'numeric',
+                                            hour: '2-digit',
+                                            minute: '2-digit'
+                                        });
+                                })()}
+                            </Text>
+                        </div>
+
+                        {/* Main Content */}
+                        <div className="p-6">
+                            <div className="grid grid-cols-3 gap-6">
+                                {/* Left Column - Main Details */}
+                                <div className="col-span-2 space-y-6">
+                                    {/* Description with inline editing */}
+                                    <div>
+                                        <div className="flex items-center justify-between mb-2">
+                                            <Title level={5} className="!mb-0">Description</Title>
+                                            {!isEditingDescription && (
+                                                <Button
+                                                    type="text"
+                                                    size="small"
+                                                    icon={<EditOutlined />}
+                                                    onClick={() => setIsEditingDescription(true)}
+                                                >
+                                                    Edit
+                                                </Button>
+                                            )}
+                                        </div>
+                                        {isEditingDescription ? (
+                                            <div className="space-y-2">
+                                                <TextArea
+                                                    value={editedDescription}
+                                                    onChange={(e) => setEditedDescription(e.target.value)}
+                                                    autoSize={{ minRows: 3, maxRows: 8 }}
+                                                    autoFocus
+                                                />
+                                                <div className="flex gap-2">
+                                                    <Button
+                                                        type="primary"
+                                                        onClick={handleSaveDescription}
+                                                        loading={loading}
+                                                    >
+                                                        Save
+                                                    </Button>
+                                                    <Button onClick={handleCancelDescriptionEdit}>
+                                                        Cancel
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <div
+                                                className="cursor-pointer !border !border-transparent hover:!border-gray-600 p-3 rounded min-h-[60px]"
+                                                onClick={() => setIsEditingDescription(true)}
+                                            >
+                                                <Paragraph className="text-gray-300 !mb-0">
+                                                    {currentTask.description || 'Click to add description...'}
+                                                </Paragraph>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <Divider className="!border-gray-700" />
+
+                                    {/* Comments Section */}
+                                    <div>
+                                        <Title level={5}>Comments</Title>
+                                        <div className="space-y-4">
+                                            <div className="flex gap-2">
+                                                <TextArea
+                                                    value={comment}
+                                                    onChange={(e) => setComment(e.target.value)}
+                                                    placeholder="Write a comment..."
+                                                    autoSize={{ minRows: 2, maxRows: 4 }}
+                                                />
+                                                <Button
+                                                    type="primary"
+                                                    onClick={handleAddComment}
+                                                    loading={loading}
+                                                >
+                                                    Comment
+                                                </Button>
+                                            </div>
+
+                                            {commentsLoading ? (
+                                                <div className="text-center py-4">
+                                                    <Skeleton active paragraph={{ rows: 2 }} />
+                                                </div>
+                                            ) : (
+                                                <List
+                                                    dataSource={comments}
+                                                    locale={{ emptyText: 'No comments yet' }}
+                                                    renderItem={(comment) => (
+                                                        <List.Item className="!border-gray-700 !border !p-2 rounded-lg !mb-2">
+                                                            <List.Item.Meta
+                                                                avatar={<UserOutlined className='!border !border-gray-600 !rounded-full !p-1' />}
+                                                                title={<Text className="!text-gray-100">{comment.userEmail}</Text>}
+                                                                description={
+                                                                    <Text className="!text-gray-400">{comment.content}</Text>
+                                                                }
+                                                            />
+                                                        </List.Item>
+                                                    )}
+                                                />
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Right Column - Sidebar */}
+                                <div className="space-y-4">
+                                    {/* Assigned To */}
+                                    <div>
+                                        <div className="flex items-center justify-between mb-2">
+                                            <Text className="text-gray-400 font-medium">Assigned To</Text>
+                                            <Button
+                                                type="text"
+                                                size="small"
+                                                icon={<PlusOutlined />}
+                                                onClick={() => setIsAssignedUsersModalOpen(true)}
+                                                className="text-blue-400"
+                                            />
+                                        </div>
+                                        <div
+                                            className="cursor-pointer"
+                                            onClick={() => setIsAssignedUsersModalOpen(true)}
+                                        >
+                                            {assignedUsers.length > 0 ? (
+                                                <Avatar.Group maxCount={3} maxPopoverTrigger="hover">
+                                                    {assignedUsers.map(user => (
+                                                        <Tooltip title={user.name}>
+                                                            <Avatar
+                                                                key={user.id}
+                                                                src={<UserOutlined className='!border !border-gray-100 !rounded-full !p-1' />}
+                                                                alt={user.name}
+                                                            />
+                                                        </Tooltip>
+                                                    ))}
+                                                </Avatar.Group>
+                                            ) : (
+                                                <Text className="text-gray-500 text-sm">No one assigned</Text>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <Divider className="!border-gray-700" />
+
+                                    {/* Status */}
+                                    <div>
+                                        <Text className="text-gray-400 font-medium block mb-2">Status</Text>
+                                        {(() => {
+                                            const badgeProps: any = {
+                                                'new': { color: 'purple', text: 'New' },
+                                                'todo': { status: 'processing', text: 'To Do' },
+                                                'in-progress': { status: 'warning', text: 'In Progress' },
+                                                'done': { status: 'success', text: 'Done' }
+                                            };
+                                            const currentBadgeProps = badgeProps[currentTask.status] || { status: 'default', text: currentTask.status };
+
+                                            const StatusBadge = () => <Badge {...currentBadgeProps} />;
+
+                                            const menuItems: MenuProps['items'] = [
+                                                {
+                                                    key: 'new',
+                                                    label: <Badge color="purple" text="New" />,
+                                                    onClick: () => handleStatusChange('new')
+                                                },
+                                                {
+                                                    key: 'todo',
+                                                    label: <Badge status="processing" text="To Do" />,
+                                                    onClick: () => handleStatusChange('todo')
+                                                },
+                                                {
+                                                    key: 'in-progress',
+                                                    label: <Badge status="warning" text="In Progress" />,
+                                                    onClick: () => handleStatusChange('in-progress')
+                                                },
+                                                {
+                                                    key: 'done',
+                                                    label: <Badge status="success" text="Done" />,
+                                                    onClick: () => handleStatusChange('done')
+                                                }
+                                            ];
+
+                                            return canEditStatus ? (
+                                                <Dropdown menu={{ items: menuItems }} trigger={['click']}>
+                                                    <div className="cursor-pointer inline-flex items-center gap-2 hover:bg-gray-800 p-1 rounded transition-colors duration-200">
+                                                        <StatusBadge />
+                                                        <DownOutlined className="text-xs text-gray-500" />
+                                                    </div>
+                                                </Dropdown>
+                                            ) : (
+                                                <div className="flex items-center gap-2 p-1">
+                                                    <StatusBadge />
+                                                </div>
+                                            );
+                                        })()}
+                                    </div>
+
+                                    <Divider className="!border-gray-700" />
+
+                                    {/* GitHub Integration (UI Only) */}
+                                    <div>
+                                        <Title level={5} className="flex items-center justify-between">
+                                            GitHub Attachments
+                                            <Button
+                                                type="text"
+                                                size="small"
+                                                icon={<PlusOutlined />}
+                                                className="text-blue-400 hover:text-blue-300"
+                                            />
+                                        </Title>
+                                        <Card className="bg-gray-800 border-gray-700">
+                                            <Space direction="vertical" className="w-full" size="middle">
+                                                <Button icon={<BranchesOutlined />} block className="text-left">
+                                                    View Branches
+                                                </Button>
+                                                <Button icon={<PullRequestOutlined />} block className="text-left">
+                                                    View Pull Requests
+                                                </Button>
+                                                <Button icon={<IssuesCloseOutlined />} block className="text-left">
+                                                    View Issues
+                                                </Button>
+                                                <Button icon={<CodeOutlined />} block className="text-left">
+                                                    View Commits
+                                                </Button>
+                                            </Space>
+                                        </Card>
+                                    </div>
                                 </div>
                             </div>
-
-                            <Divider className="!border-gray-700" />
-
-                            {/* Status */}
-                            <div>
-                                <Text className="text-gray-400 font-medium block mb-2">Status</Text>
-                                <Text className="text-gray-300 capitalize">{task.status.replace('-', ' ')}</Text>
-                            </div>
-
-                            <Divider className="!border-gray-700" />
-
-                            {/* Created */}
-                            <div>
-                                <Text className="text-gray-400 font-medium block mb-2">Created</Text>
-                                <Text className="text-gray-300 text-sm">
-                                    {new Date(task.createdAt).toLocaleDateString()}
-                                </Text>
-                            </div>
-
-                            {/* GitHub Integration (UI Only) */}
-                            <div>
-                                <Title level={5}>GitHub Integration</Title>
-                                <Card className="bg-gray-800 border-gray-700">
-                                    <Space direction="vertical" className="w-full" size="middle">
-                                        <Button icon={<BranchesOutlined />} block className="text-left">
-                                            View Branches
-                                        </Button>
-                                        <Button icon={<PullRequestOutlined />} block className="text-left">
-                                            View Pull Requests
-                                        </Button>
-                                        <Button icon={<IssuesCloseOutlined />} block className="text-left">
-                                            View Issues
-                                        </Button>
-                                        <Button icon={<CodeOutlined />} block className="text-left">
-                                            View Commits
-                                        </Button>
-                                    </Space>
-                                </Card>
-                            </div>
                         </div>
-                    </div>
-                </div>
+                    </>
+                )}
             </Modal>
-
-            <CardMembersModal
-                open={isCardMembersModalOpen}
-                onClose={() => setIsCardMembersModalOpen(false)}
-                members={dummyCardMembers}
-                onAddMember={handleAddCardMember}
-                onRemoveMember={handleRemoveCardMember}
-            />
 
             <AssignedMembersModal
                 open={isAssignedUsersModalOpen}
                 onClose={() => setIsAssignedUsersModalOpen(false)}
                 assignedMembers={assignedUsers}
-                onAssignMember={handleAssignMember}
-                onUnassignMember={handleUnassignMember}
                 boardId={boardId}
                 cardId={cardId}
-                taskId={task.id}
+                taskId={currentTask.id}
                 onRefresh={fetchAssignedMembers}
             />
         </>

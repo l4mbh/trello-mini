@@ -116,6 +116,10 @@ const CardList: React.FC<CardListProps> = ({ boardId, refreshTrigger = 0 }) => {
         }
     };
 
+    const handleTaskUpdate = () => {
+        fetchCards();
+    };
+
     if (loading) {
         return (
             <>
@@ -154,7 +158,7 @@ const CardList: React.FC<CardListProps> = ({ boardId, refreshTrigger = 0 }) => {
                             title='Edit card'
                         />
                     }
-                    className='w-full shadow-sm !border-2 !border-gray-700 hover:!shadow-lg hover:text-gray-500 hover:!border-blue-500 hover:!border-2 transition-shadow cursor-pointer bg-dark-header'
+                    className='w-full shadow-sm !border-1 !border-gray-700 hover:!shadow-lg hover:text-gray-500 hover:!border-blue-500 hover:!border-1 transition-shadow cursor-pointer bg-dark-header'
                     actions={[
                         <Button
                             key="add-task"
@@ -170,7 +174,12 @@ const CardList: React.FC<CardListProps> = ({ boardId, refreshTrigger = 0 }) => {
                     {card.tasksLoading ? (
                         <Skeleton active paragraph={{ rows: 1 }} />
                     ) : (
-                        <TaskList cardId={card.id} boardId={boardId} tasks={card.tasks} />
+                        <TaskList
+                            cardId={card.id}
+                            boardId={boardId}
+                            tasks={card.tasks}
+                            onTaskUpdate={handleTaskUpdate}
+                        />
                     )}
                 </Card>
             ))}

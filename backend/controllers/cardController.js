@@ -1,7 +1,7 @@
 const Card = require('../models/cardModel');
 const Board = require('../models/boardModel');
 
-const createCard = async (req, res) => {
+const createCard = (io) => async (req, res) => {
     try {
         const { boardId } = req.params;
         const { name, description } = req.body;
@@ -27,6 +27,14 @@ const createCard = async (req, res) => {
             name,
             description,
             userId
+        });
+
+        // Emit Socket.IO event for real-time update
+        members.forEach(member => {
+            io.to(`user_${member}`).emit('card_created', {
+                boardId,
+                card: newCard
+            });
         });
 
         res.status(201).json(newCard);
@@ -92,31 +100,9 @@ const getCardById = async (req, res) => {
     }
 };
 
-const getCardsByUser = async (req, res) => {
-    try {
-        const { boardId, userId: targetUserId } = req.params;
-        const userId = req.user.uid;
 
-        // Check if board exists and user is a member
-        const board = await Board.findById(boardId);
-        if (!board) {
-            return res.status(404).json({ message: 'Board not found' });
-        }
 
-        const members = board.members || [board.userId];
-        if (!members.includes(userId)) {
-            return res.status(403).json({ message: 'You are not a member of this board' });
-        }
-
-        const cards = await Card.findByUser(boardId, targetUserId);
-        res.status(200).json(cards);
-    } catch (error) {
-        console.error('Error fetching user cards:', error);
-        res.status(500).json({ message: 'Server error fetching user cards' });
-    }
-};
-
-const updateCard = async (req, res) => {
+const updateCard = (io) => async (req, res) => {
     try {
         const { boardId, id } = req.params;
         const { name, description } = req.body;
@@ -148,6 +134,15 @@ const updateCard = async (req, res) => {
         }
 
         const updatedCard = await Card.update(id, { name, description });
+
+        // Emit Socket.IO event for real-time update
+        members.forEach(member => {
+            io.to(`user_${member}`).emit('card_updated', {
+                boardId,
+                card: updatedCard
+            });
+        });
+
         res.status(200).json(updatedCard);
     } catch (error) {
         console.error('Error updating card:', error);
@@ -155,7 +150,7 @@ const updateCard = async (req, res) => {
     }
 };
 
-const deleteCard = async (req, res) => {
+const deleteCard = (io) => async (req, res) => {
     try {
         const { boardId, id } = req.params;
         const userId = req.user.uid;
@@ -186,6 +181,15 @@ const deleteCard = async (req, res) => {
         }
 
         await Card.delete(id);
+
+        // Emit Socket.IO event for real-time update
+        members.forEach(member => {
+            io.to(`user_${member}`).emit('card_deleted', {
+                boardId,
+                cardId: id
+            });
+        });
+
         res.status(204).send();
     } catch (error) {
         console.error('Error deleting card:', error);
@@ -197,7 +201,6 @@ module.exports = {
     createCard,
     getCards,
     getCardById,
-    getCardsByUser,
     updateCard,
     deleteCard
 };

@@ -54,6 +54,21 @@ class Board {
         });
         return true;
     }
+
+    static async isMember(boardId, userId) {
+        const board = await this.findById(boardId);
+        if (!board) {
+            return false;
+        }
+        return board.members && board.members.includes(userId);
+    }
+
+    static async removeMember(boardId, userId) {
+        await db.collection('boards').doc(boardId).update({
+            members: admin.firestore.FieldValue.arrayRemove(userId)
+        });
+        return true;
+    }
 }
 
 module.exports = Board;

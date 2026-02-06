@@ -15,11 +15,6 @@ export const cardService = {
         return response.data;
     },
 
-    getCardsByUser: async (boardId: string, userId: string): Promise<Card[]> => {
-        const response = await axios.get(`${API_URL}/boards/${boardId}/cards/user/${userId}`, utils.getAuthHeader());
-        return response.data;
-    },
-
     createCard: async (boardId: string, payload: CreateCardPayload): Promise<Card> => {
         const response = await axios.post(`${API_URL}/boards/${boardId}/cards`, payload, utils.getAuthHeader());
         return response.data;

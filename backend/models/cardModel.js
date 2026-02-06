@@ -5,11 +5,10 @@ class Card {
     static async create(cardData) {
         const res = await db.collection('cards').add({
             ...cardData,
-            members: cardData.members || [],
             tasksCount: 0,
             createdAt: admin.firestore.FieldValue.serverTimestamp()
         });
-        return { id: res.id, ...cardData, members: cardData.members || [], tasksCount: 0 };
+        return { id: res.id, ...cardData, tasksCount: 0 };
     }
 
     static async findAllByBoard(boardId) {
@@ -33,21 +32,6 @@ class Card {
         return { id: doc.id, ...doc.data() };
     }
 
-    static async findByUser(boardId, userId) {
-        const cardsRef = db.collection('cards')
-            .where('boardId', '==', boardId)
-            .where('members', 'array-contains', userId);
-        const snapshot = await cardsRef.get();
-        if (snapshot.empty) {
-            return [];
-        }
-        const cards = [];
-        snapshot.forEach(doc => {
-            cards.push({ id: doc.id, ...doc.data() });
-        });
-        return cards;
-    }
-
     static async update(id, updateData) {
         await db.collection('cards').doc(id).update({
             ...updateData,
@@ -60,13 +44,6 @@ class Card {
 
     static async delete(id) {
         await db.collection('cards').doc(id).delete();
-        return true;
-    }
-
-    static async addMember(cardId, userId) {
-        await db.collection('cards').doc(cardId).update({
-            members: admin.firestore.FieldValue.arrayUnion(userId)
-        });
         return true;
     }
 }

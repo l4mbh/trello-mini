@@ -1,5 +1,6 @@
 const admin = require('../config/firebase');
 const db = admin.firestore();
+const { convertTimestamps, docToObject } = require('../utils/firebaseHelpers');
 
 class Task {
     static async create(taskData) {
@@ -26,17 +27,14 @@ class Task {
         }
         const tasks = [];
         snapshot.forEach(doc => {
-            tasks.push({ id: doc.id, ...doc.data() });
+            tasks.push(docToObject(doc));
         });
         return tasks;
     }
 
     static async findById(id) {
         const doc = await db.collection('tasks').doc(id).get();
-        if (!doc.exists) {
-            return null;
-        }
-        return { id: doc.id, ...doc.data() };
+        return docToObject(doc);
     }
 
     static async update(id, updateData) {
@@ -46,7 +44,7 @@ class Task {
         });
 
         const doc = await db.collection('tasks').doc(id).get();
-        return { id: doc.id, ...doc.data() };
+        return docToObject(doc);
     }
 
     static async delete(id) {

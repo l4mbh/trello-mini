@@ -4,7 +4,6 @@ export interface Card {
     name: string;
     description: string;
     userId: string;
-    members: string[];
     tasksCount: number;
     createdAt: Date | string;
     updatedAt?: Date | string;

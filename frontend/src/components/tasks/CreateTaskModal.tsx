@@ -26,7 +26,7 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
             await onCreate(values);
             message.success('Task created successfully');
             form.resetFields();
-            onTaskCreated(values); // Trigger refresh
+            onTaskCreated(values);
             onClose();
         } catch (error: any) {
             console.error('Error creating task:', error);
@@ -79,6 +79,7 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                     rules={[{ required: true, message: 'Please select status' }]}
                 >
                     <Select>
+                        <Select.Option value="new" selected>New</Select.Option>
                         <Select.Option value="todo">To Do</Select.Option>
                         <Select.Option value="in-progress">In Progress</Select.Option>
                         <Select.Option value="done">Done</Select.Option>

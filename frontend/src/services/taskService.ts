@@ -74,13 +74,12 @@ export const taskService = {
         boardId: string,
         cardId: string,
         taskId: string
-    ): Promise<string[]> => {
+    ): Promise<Array<{ id: string; name: string; email: string; avatar: string }>> => {
         const response = await axios.get(
             `${API_URL}/boards/${boardId}/cards/${cardId}/tasks/${taskId}/assign`,
             utils.getAuthHeader()
         );
-        // Backend returns array of {taskId, memberId}, extract memberIds
-        return response.data.map((item: { taskId: string; memberId: string }) => item.memberId);
+        return response.data;
     },
 
     unassignMember: async (

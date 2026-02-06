@@ -36,7 +36,7 @@ const getTasks = async (req, res) => {
     }
 };
 
-const createTask = async (req, res) => {
+const createTask = (io) => async (req, res) => {
     try {
         const { boardId, id: cardId } = req.params;
         const { title, description, status } = req.body;
@@ -72,7 +72,16 @@ const createTask = async (req, res) => {
             ownerId: userId,
             title,
             description: description || '',
-            status: status || 'todo'
+            status: status || 'new'  // Default to 'new' for unassigned tasks
+        });
+
+        // Emit Socket.IO event for real-time update
+        members.forEach(member => {
+            io.to(`user_${member}`).emit('task_created', {
+                boardId,
+                cardId,
+                task: newTask
+            });
         });
 
         res.status(201).json(newTask);
@@ -117,14 +126,22 @@ const getTaskById = async (req, res) => {
             return res.status(404).json({ message: 'Task not found in this card' });
         }
 
-        res.status(200).json(task);
+        // Fetch owner info to get email
+        const User = require('../models/userModel');
+        const owner = await User.findById(task.ownerId);
+        const taskWithOwnerInfo = {
+            ...task,
+            ownerEmail: owner?.email || 'Unknown'
+        };
+
+        res.status(200).json(taskWithOwnerInfo);
     } catch (error) {
         console.error('Error fetching task:', error);
         res.status(500).json({ message: 'Server error fetching task' });
     }
 };
 
-const updateTask = async (req, res) => {
+const updateTask = (io) => async (req, res) => {
     try {
         const { boardId, id: cardId, taskId } = req.params;
         const { title, description, status } = req.body;
@@ -166,6 +183,16 @@ const updateTask = async (req, res) => {
         if (status !== undefined) updateData.status = status;
 
         const updatedTask = await Task.update(taskId, updateData);
+
+        // Emit Socket.IO event for real-time update
+        members.forEach(member => {
+            io.to(`user_${member}`).emit('task_updated', {
+                boardId,
+                cardId,
+                task: updatedTask
+            });
+        });
+
         res.status(200).json(updatedTask);
     } catch (error) {
         console.error('Error updating task:', error);
@@ -173,7 +200,7 @@ const updateTask = async (req, res) => {
     }
 };
 
-const deleteTask = async (req, res) => {
+const deleteTask = (io) => async (req, res) => {
     try {
         const { boardId, id: cardId, taskId } = req.params;
         const userId = req.user.uid;
@@ -214,6 +241,16 @@ const deleteTask = async (req, res) => {
         }
 
         await Task.delete(taskId);
+
+        // Emit Socket.IO event for real-time update
+        members.forEach(member => {
+            io.to(`user_${member}`).emit('task_deleted', {
+                boardId,
+                cardId,
+                taskId
+            });
+        });
+
         res.status(204).send();
     } catch (error) {
         console.error('Error deleting task:', error);
@@ -243,6 +280,11 @@ const assignMember = (io) => async (req, res) => {
             return res.status(403).json({ message: 'You are not a member of this board' });
         }
 
+        // VALIDATION: Member to assign MUST be a board member (Pure Trello Model)
+        if (!members.includes(memberId)) {
+            return res.status(400).json({ message: 'Can only assign board members to tasks' });
+        }
+
         // Check if card exists and belongs to board
         const card = await Card.findById(cardId);
         if (!card) {
@@ -251,12 +293,6 @@ const assignMember = (io) => async (req, res) => {
 
         if (card.boardId !== boardId) {
             return res.status(404).json({ message: 'Card not found in this board' });
-        }
-
-        // Check if member to assign is a card member
-        const cardMembers = card.members || [];
-        if (!cardMembers.includes(memberId)) {
-            return res.status(400).json({ message: 'Can only assign card members to tasks' });
         }
 
         const task = await Task.findById(taskId);
@@ -269,6 +305,32 @@ const assignMember = (io) => async (req, res) => {
         }
 
         await Task.assignMember(taskId, memberId);
+
+        // Auto-change status from 'new' to 'todo' when first member is assigned
+        if (task.status === 'new') {
+            await Task.update(taskId, { status: 'todo' });
+        }
+
+        // Get updated task
+        const updatedTask = await Task.findById(taskId);
+
+        // Emit Socket.IO event for real-time update
+        io.to(`user_${userId}`).emit('task_updated', {
+            boardId,
+            cardId,
+            task: updatedTask
+        });
+
+        // Broadcast to all board members
+        members.forEach(member => {
+            if (member !== userId) {
+                io.to(`user_${member}`).emit('task_updated', {
+                    boardId,
+                    cardId,
+                    task: updatedTask
+                });
+            }
+        });
 
         // Create and emit notification to assigned member
         const Notification = require('../models/notificationModel');
@@ -293,7 +355,7 @@ const assignMember = (io) => async (req, res) => {
 
         io.to(`user_${memberId}`).emit('notification', notification);
 
-        res.status(201).json({ taskId, memberId });
+        res.status(201).json({ taskId, memberId, task: updatedTask });
     } catch (error) {
         console.error('Error assigning member:', error);
         res.status(500).json({ message: 'Server error assigning member' });
@@ -335,9 +397,23 @@ const getAssignedMembers = async (req, res) => {
             return res.status(404).json({ message: 'Task not found in this card' });
         }
 
-        const assignedMembers = await Task.getAssignedMembers(taskId);
-        const result = assignedMembers.map(memberId => ({ taskId, memberId }));
-        res.status(200).json(result);
+        const assignedMemberIds = await Task.getAssignedMembers(taskId);
+
+        // Fetch full user info for each assigned member
+        const User = require('../models/userModel');
+        const assignedMembersWithInfo = await Promise.all(
+            assignedMemberIds.map(async (memberId) => {
+                const user = await User.findById(memberId);
+                return {
+                    id: memberId,
+                    name: user?.name || user?.email || 'Unknown User',
+                    email: user?.email || '',
+                    avatar: user?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${memberId}`
+                };
+            })
+        );
+
+        res.status(200).json(assignedMembersWithInfo);
     } catch (error) {
         console.error('Error fetching assigned members:', error);
         res.status(500).json({ message: 'Server error fetching assigned members' });

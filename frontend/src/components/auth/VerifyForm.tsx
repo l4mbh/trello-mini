@@ -86,7 +86,7 @@ const VerifyForm = () => {
                         { required: true, message: 'Code can not be empty' },
                     ]}
                 >
-                    <Input type="text" placeholder="Enter your code" className="w-full h-10 rounded-md border border-gray-300 p-2" />
+                    <Input type="text" placeholder="Enter your code" className="w-full h-10 rounded-md border border-gray-300 p-2 !bg-white !text-black placeholder:!text-gray-400" />
                 </Form.Item>
                 <Form.Item className="!w-full !max-w-full mb-0">
                     <Button type="primary" size="large" className='w-full rounded-md' htmlType="submit" loading={loading}>Submit</Button>

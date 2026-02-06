@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
-import { Modal, Form, Input, Button, List, Avatar, Typography, message } from 'antd';
+import React, { useState, useEffect } from 'react';
+import { Modal, Form, AutoComplete, Button, List, Avatar, Typography, message, Spin } from 'antd';
 import { taskService } from '../../services/taskService';
+import { boardService } from '../../services/boardService';
+import type { Board } from '../../types/board.types';
+import { UserOutlined } from '@ant-design/icons';
 
 const { Text } = Typography;
 
@@ -14,8 +17,6 @@ interface AssignedMembersModalProps {
     open: boolean;
     onClose: () => void;
     assignedMembers: User[];
-    onAssignMember: (email: string) => void;
-    onUnassignMember: (memberId: string) => void;
     boardId?: string;
     cardId?: string;
     taskId?: string;
@@ -26,8 +27,6 @@ const AssignedMembersModal: React.FC<AssignedMembersModalProps> = ({
     open,
     onClose,
     assignedMembers,
-    onAssignMember,
-    onUnassignMember,
     boardId,
     cardId,
     taskId,
@@ -35,22 +34,95 @@ const AssignedMembersModal: React.FC<AssignedMembersModalProps> = ({
 }) => {
     const [form] = Form.useForm();
     const [loading, setLoading] = useState(false);
+    const [boardMembersLoading, setBoardMembersLoading] = useState(false);
+    const [boardMembers, setBoardMembers] = useState<string[]>([]);
+    const [options, setOptions] = useState<{ value: string; label: string }[]>([]);
+
+    // Load board members when modal opens
+    useEffect(() => {
+        if (open && boardId) {
+            fetchBoardMembers();
+        }
+    }, [open, boardId]);
+
+    const fetchBoardMembers = async () => {
+        if (!boardId) return;
+
+        setBoardMembersLoading(true);
+        try {
+            const board: Board = await boardService.getBoardById(boardId);
+            const members = board.members || [];
+            // Extract member IDs from Member objects
+            const memberIds = members.map(member => member.id);
+            setBoardMembers(memberIds);
+
+            // Filter out already assigned members
+            const assignedMemberIds = assignedMembers.map(m => m.id);
+            const availableMembers = members.filter(member => !assignedMemberIds.includes(member.id));
+
+            // Display member emails in dropdown (only unassigned members)
+            setOptions(availableMembers.map(member => ({
+                value: member.id,
+                label: member.email
+            })));
+        } catch (error) {
+            console.error('Error fetching board members:', error);
+            message.error('Failed to load board members');
+        } finally {
+            setBoardMembersLoading(false);
+        }
+    };
 
     const handleClose = () => {
         form.resetFields();
         onClose();
     };
 
-    const handleAssignMember = async (values: { email: string }) => {
+    const handleSearch = async (searchText: string) => {
+        if (!boardId) return;
+
+        try {
+            const board: Board = await boardService.getBoardById(boardId);
+            const members = board.members || [];
+
+            // Filter out already assigned members
+            const assignedMemberIds = assignedMembers.map(m => m.id);
+            const availableMembers = members.filter(member => !assignedMemberIds.includes(member.id));
+
+            if (!searchText) {
+                setOptions(availableMembers.map(member => ({
+                    value: member.id,
+                    label: member.email
+                })));
+            } else {
+                const filtered = availableMembers.filter(member =>
+                    member.email.toLowerCase().includes(searchText.toLowerCase()) ||
+                    member.id.toLowerCase().includes(searchText.toLowerCase())
+                );
+                setOptions(filtered.map(member => ({
+                    value: member.id,
+                    label: member.email
+                })));
+            }
+        } catch (error) {
+            console.error('Error searching members:', error);
+        }
+    };
+
+    const handleAssignMember = async (values: { memberId: string }) => {
         if (!boardId || !cardId || !taskId) {
             message.error('Missing required parameters');
             return;
         }
 
+        if (!values.memberId) {
+            message.error('Please select a member');
+            return;
+        }
+
         setLoading(true);
         try {
-            // For now, we'll use email as memberId (in real app, would lookup user by email first)
-            await taskService.assignMember(boardId, cardId, taskId, values.email);
+            await taskService.assignMember(boardId, cardId, taskId, values.memberId);
             message.success('Member assigned successfully');
             form.resetFields();
             if (onRefresh) {
@@ -90,34 +162,56 @@ const AssignedMembersModal: React.FC<AssignedMembersModalProps> = ({
             footer={null}
             width={500}
         >
-            <div className="space-y-4">
+            <div className="space-y-4 !w-full">
                 {/* Add Member Form */}
                 <Form
                     form={form}
-                    layout="inline"
+                    layout="vertical"
                     onFinish={handleAssignMember}
-                    className="w-full"
+                    className="!w-full"
                 >
                     <Form.Item
-                        name="email"
-                        className="flex-1"
+                        name="memberId"
+                        label="Select Member"
+                        className="!w-full flex flex-col"
                         rules={[
-                            { required: true, message: 'Please enter email' },
-                            { type: 'email', message: 'Please enter valid email' }
+                            { required: true, message: 'Please select a member' }
                         ]}
                     >
-                        <Input placeholder="Enter member email" />
+                        <AutoComplete
+                            options={options}
+                            onSearch={handleSearch}
+                            placeholder="Select board member (email or ID)"
+                            disabled={boardMembersLoading}
+                            notFoundContent={boardMembersLoading ? <Spin size="small" /> : 'No board members found'}
+                            className="!w-full"
+                        />
                     </Form.Item>
-                    <Form.Item>
-                        <Button type="primary" htmlType="submit" loading={loading}>
+                    <Form.Item className="!mb-0">
+                        <Button type="primary" htmlType="submit" loading={loading} block>
                             Assign
                         </Button>
                     </Form.Item>
                 </Form>
 
-                <Text type="secondary" className="text-xs block">
-                    Note: Only card members can be assigned to tasks
-                </Text>
+                {boardMembersLoading && (
+                    <div className="text-center py-2">
+                        <Spin size="small" />
+                        <Text type="secondary" className="ml-2">Loading board members...</Text>
+                    </div>
+                )}
+
+                {!boardMembersLoading && boardMembers.length === 0 && (
+                    <Text type="warning" className="block">
+                        No board members available. Please add members to the board first.
+                    </Text>
+                )}
+
+                {!boardMembersLoading && boardMembers.length > 0 && (
+                    <Text type="secondary" className="text-xs block">
+                        Available board members: {boardMembers.length}
+                    </Text>
+                )}
 
                 {/* Assigned Members List */}
                 <div className="mt-4">
@@ -141,8 +235,10 @@ const AssignedMembersModal: React.FC<AssignedMembersModalProps> = ({
                                     ]}
                                 >
                                     <List.Item.Meta
-                                        avatar={<Avatar src={user.avatar} />}
+                                        className='!flex !flex-row !items-center'
+                                        avatar={<Avatar src={<UserOutlined className='!border !border-gray-100 !rounded-full !p-1 text-xl' />} />}
                                         title={<Text>{user.email}</Text>}
+                                        description={<Text className="!text-xs !w-full !text-ellipsis !overflow-hidden !text-gray-500">{user.id}</Text>}
                                     />
                                 </List.Item>
                             )}

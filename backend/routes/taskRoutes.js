@@ -21,10 +21,10 @@ const createTaskRoutes = (io) => {
 
     // Task CRUD routes
     router.get('/boards/:boardId/cards/:id/tasks', getTasks);
-    router.post('/boards/:boardId/cards/:id/tasks', createTask);
+    router.post('/boards/:boardId/cards/:id/tasks', createTask(io));
     router.get('/boards/:boardId/cards/:id/tasks/:taskId', getTaskById);
-    router.put('/boards/:boardId/cards/:id/tasks/:taskId', updateTask);
-    router.delete('/boards/:boardId/cards/:id/tasks/:taskId', deleteTask);
+    router.put('/boards/:boardId/cards/:id/tasks/:taskId', updateTask(io));
+    router.delete('/boards/:boardId/cards/:id/tasks/:taskId', deleteTask(io));
 
     // Task assignment routes (with Socket.IO)
     router.post('/boards/:boardId/cards/:id/tasks/:taskId/assign', assignMember(io));
