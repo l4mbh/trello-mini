@@ -39,7 +39,7 @@ const getTasks = async (req, res) => {
 const createTask = (io) => async (req, res) => {
     try {
         const { boardId, id: cardId } = req.params;
-        const { title, description, status } = req.body;
+        const { title, description, status, dueDate } = req.body;
         const userId = req.user.uid;
 
         if (!title) {
@@ -72,7 +72,8 @@ const createTask = (io) => async (req, res) => {
             ownerId: userId,
             title,
             description: description || '',
-            status: status || 'new'  // Default to 'new' for unassigned tasks
+            status: status || 'new',
+            dueDate: dueDate || null
         });
 
         // Emit Socket.IO event for real-time update
@@ -596,6 +597,43 @@ const getComments = async (req, res) => {
     }
 };
 
+const reorderTasks = (io) => async (req, res) => {
+    try {
+        const { boardId } = req.params;
+        const { items } = req.body; // Array of { id, position, cardId, status }
+        const userId = req.user.uid;
+
+        if (!items || !Array.isArray(items) || items.length === 0) {
+            return res.status(400).json({ message: 'Items array is required' });
+        }
+
+        // Check board access
+        const board = await Board.findById(boardId);
+        if (!board) {
+            return res.status(404).json({ message: 'Board not found' });
+        }
+
+        const members = board.members || [board.userId];
+        if (!members.includes(userId)) {
+            return res.status(403).json({ message: 'You are not a member of this board' });
+        }
+
+        await Task.updatePositions(items);
+
+        members.forEach(member => {
+            io.to(`user_${member}`).emit('tasks_reordered', {
+                boardId,
+                items
+            });
+        });
+
+        res.status(200).json({ message: 'Tasks reordered successfully' });
+    } catch (error) {
+        console.error('Error reordering tasks:', error);
+        res.status(500).json({ message: 'Server error reordering tasks' });
+    }
+};
+
 module.exports = {
     getTasks,
     createTask,
@@ -606,5 +644,6 @@ module.exports = {
     getAssignedMembers,
     unassignMember,
     addComment,
-    getComments
+    getComments,
+    reorderTasks
 };

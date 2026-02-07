@@ -23,6 +23,7 @@ const MainHeader = () => {
             key: 'profile',
             label: user?.email,
             icon: <UserOutlined />,
+            onClick: () => navigate(`/user/${user?.id}`),
         },
         {
             key: 'logout',

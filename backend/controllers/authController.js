@@ -55,14 +55,14 @@ exports.signup = async (req, res) => {
         const newUser = await User.create({ email });
 
         const accessToken = jwt.sign(
-            { id: newUser.id, email: newUser.email },
+            { id: newUser.id, email: newUser.email, name: newUser.name || newUser.email },
             process.env.JWT_SECRET || 'lambh@9982222',
             { expiresIn: '1d' }
         );
 
         await db.collection('verificationCodes').doc(email).delete();
 
-        res.status(201).json({ id: newUser.id, email: newUser.email, accessToken });
+        res.status(201).json({ id: newUser.id, email: newUser.email, name: newUser.email, accessToken });
     } catch (error) {
         console.error('Signup Error:', error);
         res.status(500).json({ error: 'Signup failed' });
@@ -93,14 +93,14 @@ exports.signin = async (req, res) => {
         }
 
         const accessToken = jwt.sign(
-            { id: user.id, email: user.email },
+            { id: user.id, email: user.email, name: user.name || user.email },
             process.env.JWT_SECRET || 'lambh@9982222',
             { expiresIn: '1d' }
         );
 
         await db.collection('verificationCodes').doc(email).delete();
 
-        res.status(200).json({ accessToken });
+        res.status(200).json({ id: user.id, email: user.email, accessToken });
     } catch (error) {
         console.error('Signin Error:', error);
         res.status(500).json({ error: 'Signin failed' });

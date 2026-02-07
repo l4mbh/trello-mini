@@ -1,6 +1,7 @@
 import React from 'react';
-import { Modal, Form, Input, Select, Button, message } from 'antd';
+import { Modal, Form, Input, Select, Button, message, DatePicker } from 'antd';
 import type { CreateTaskPayload } from '../../types/task.types';
+import { PlusOutlined, UploadOutlined } from '@ant-design/icons';
 
 const { TextArea } = Input;
 
@@ -22,11 +23,20 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
 
     const handleSubmit = async (values: CreateTaskPayload) => {
         try {
+            console.log('Form values:', values);
             setLoading(true);
-            await onCreate(values);
+
+            const payload: CreateTaskPayload = {
+                ...values,
+                dueDate: values.dueDate ? values.dueDate.toISOString() : undefined
+            };
+
+            console.log('Payload:', payload);
+
+            await onCreate(payload);
             message.success('Task created successfully');
             form.resetFields();
-            onTaskCreated(values);
+            onTaskCreated(payload);
             onClose();
         } catch (error: any) {
             console.error('Error creating task:', error);
@@ -53,7 +63,7 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                 form={form}
                 layout="vertical"
                 onFinish={handleSubmit}
-                initialValues={{ status: 'todo' }}
+                initialValues={{ status: 'new' }}
             >
                 <Form.Item
                     name="title"
@@ -77,20 +87,36 @@ const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                     name="status"
                     label="Status"
                     rules={[{ required: true, message: 'Please select status' }]}
+                    initialValue="new"
                 >
-                    <Select>
-                        <Select.Option value="new" selected>New</Select.Option>
-                        <Select.Option value="todo">To Do</Select.Option>
-                        <Select.Option value="in-progress">In Progress</Select.Option>
-                        <Select.Option value="done">Done</Select.Option>
-                    </Select>
+                    <Input disabled value="New" />
                 </Form.Item>
 
-                <Form.Item className="mb-0 flex justify-end gap-2">
-                    <Button onClick={handleCancel}>
+                <Form.Item
+                    name="dueDate"
+                    label="Due Date"
+                    rules={[{ required: true, message: 'Please select due date' }]}
+                >
+                    <DatePicker
+                        placeholder="Select due date"
+                        format="YYYY-MM-DD HH:mm:ss"
+                        style={{ width: '100%' }}
+                        showTime
+                    />
+                </Form.Item>
+
+                <Form.Item
+                    name="attachments"
+                    label="Attachments"
+                >
+                    <Button icon={<PlusOutlined />}>Add attachments</Button>
+                </Form.Item>
+
+                <Form.Item className="mb-0 flex justify-end !gap-2 !mt-4">
+                    <Button onClick={handleCancel} className='!mx-1'>
                         Cancel
                     </Button>
-                    <Button type="primary" htmlType="submit" loading={loading}>
+                    <Button type="primary" htmlType="submit" loading={loading} className='!mx-1'>
                         Create Task
                     </Button>
                 </Form.Item>

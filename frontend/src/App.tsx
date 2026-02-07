@@ -7,6 +7,7 @@ import MainLayout from './layouts/MainLayout';
 import { BoardDetailPage } from './pages/boards/BoardDetailPage';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { PublicRoute } from './components/auth/PublicRoute';
+import UserProfile from './pages/users/UserProfile';
 
 function App() {
     return (
@@ -52,6 +53,7 @@ function App() {
                     <Route element={<ProtectedRoute />}>
                         <Route path="/dashboard" element={<MainLayout><Dashboard /></MainLayout>} />
                         <Route path="/board/:id" element={<MainLayout><BoardDetailPage /></MainLayout>} />
+                        <Route path="/user/:id" element={<MainLayout><UserProfile /></MainLayout>} />
                     </Route>
 
                     {/* redirect to dashboard if logged in */}

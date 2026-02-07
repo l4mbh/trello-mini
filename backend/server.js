@@ -31,11 +31,13 @@ const createNotificationRoutes = require('./routes/notificationRoutes');
 const createInvitationRoutes = require('./routes/invitationRoutes');
 const createCardRoutes = require('./routes/cardRoutes');
 const createTaskRoutes = require('./routes/taskRoutes');
+const userRoutes = require('./routes/userRoutes');
 
 app.use('/auth', authRoutes);
 app.use('/boards', boardRoutes);
 app.use('/boards', createInvitationRoutes(io));
 app.use('/notifications', createNotificationRoutes(io));
+app.use('/users', userRoutes);
 app.use('/', createCardRoutes(io));
 app.use('/', createTaskRoutes(io));
 
@@ -44,7 +46,7 @@ io.on('connection', (socket) => {
 
     socket.on('authenticate', (token) => {
         try {
-            const decoded = jwt.verify(token, process.env.JWT_SECRET || 'lambh@9982222');
+            const decoded = jwt.verify(token, process.env.JWT_SECRET);
             const userId = decoded.id;
 
             socket.join(`user_${userId}`);

@@ -4,23 +4,43 @@ const { convertTimestamps, docToObject } = require('../utils/firebaseHelpers');
 
 class Task {
     static async create(taskData) {
+        // Get all tasks in card to find max position
+        // We fetch all because we can't do where+orderBy without composite index
+        const snapshot = await db.collection('tasks')
+            .where('cardId', '==', taskData.cardId)
+            .get();
+
+        let maxPosition = 0;
+        snapshot.forEach(doc => {
+            const pos = doc.data().position || 0;
+            if (pos > maxPosition) maxPosition = pos;
+        });
+
         const res = await db.collection('tasks').add({
             ...taskData,
             assignedMembers: taskData.assignedMembers || [],
             status: taskData.status || 'todo',
+            position: maxPosition + 65536,
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
-            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            attachments: taskData.attachments || [],
+            dueDate: taskData.dueDate || null,
         });
         return {
             id: res.id,
             ...taskData,
             assignedMembers: taskData.assignedMembers || [],
-            status: taskData.status || 'todo'
+            status: taskData.status || 'todo',
+            position: maxPosition + 65536,
+            attachments: taskData.attachments || [],
+            dueDate: taskData.dueDate || null,
         };
     }
 
     static async findAllByCard(cardId) {
-        const tasksRef = db.collection('tasks').where('cardId', '==', cardId);
+        const tasksRef = db.collection('tasks')
+            .where('cardId', '==', cardId);
+        // .orderBy('position', 'asc'); // Removed to avoid index require
         const snapshot = await tasksRef.get();
         if (snapshot.empty) {
             return [];
@@ -29,6 +49,10 @@ class Task {
         snapshot.forEach(doc => {
             tasks.push(docToObject(doc));
         });
+
+        // Sort in memory
+        tasks.sort((a, b) => (a.position || 0) - (b.position || 0));
+
         return tasks;
     }
 
@@ -64,6 +88,21 @@ class Task {
             assignedMembers: admin.firestore.FieldValue.arrayRemove(memberId)
         });
         return true;
+    }
+
+    static async updatePositions(updates) {
+        const batch = db.batch();
+        updates.forEach(({ id, position, cardId, status }) => {
+            const ref = db.collection('tasks').doc(id);
+            const updateData = {
+                position,
+                updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            };
+            if (cardId) updateData.cardId = cardId;
+            if (status) updateData.status = status;
+            batch.update(ref, updateData);
+        });
+        await batch.commit();
     }
 
     static async getAssignedMembers(taskId) {

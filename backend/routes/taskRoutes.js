@@ -10,7 +10,8 @@ const {
     getAssignedMembers,
     unassignMember,
     addComment,
-    getComments
+    getComments,
+    reorderTasks
 } = require('../controllers/taskController');
 
 const createTaskRoutes = (io) => {
@@ -25,6 +26,9 @@ const createTaskRoutes = (io) => {
     router.get('/boards/:boardId/cards/:id/tasks/:taskId', getTaskById);
     router.put('/boards/:boardId/cards/:id/tasks/:taskId', updateTask(io));
     router.delete('/boards/:boardId/cards/:id/tasks/:taskId', deleteTask(io));
+
+    // Reorder tasks
+    router.put('/boards/:boardId/tasks/reorder', reorderTasks(io));
 
     // Task assignment routes (with Socket.IO)
     router.post('/boards/:boardId/cards/:id/tasks/:taskId/assign', assignMember(io));

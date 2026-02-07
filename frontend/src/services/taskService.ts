@@ -118,5 +118,13 @@ export const taskService = {
             utils.getAuthHeader()
         );
         return response.data;
+    },
+
+    reorderTasks: async (boardId: string, items: { id: string; position: number; cardId: string; status?: string }[]): Promise<void> => {
+        await axios.put(
+            `${API_URL}/boards/${boardId}/tasks/reorder`,
+            { items },
+            utils.getAuthHeader()
+        );
     }
 };

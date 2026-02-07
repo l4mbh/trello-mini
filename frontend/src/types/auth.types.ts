@@ -3,6 +3,7 @@ export interface User {
     email: string;
     exp?: number;
     iat?: number;
+    name?: string;
 }
 
 export interface AuthResponse {
@@ -10,4 +11,5 @@ export interface AuthResponse {
     id?: string;
     email?: string;
     error?: string;
+    name?: string;
 }

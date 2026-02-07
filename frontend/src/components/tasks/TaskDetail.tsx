@@ -7,7 +7,6 @@ import {
     message,
     Avatar,
     Tooltip,
-    Select,
     Skeleton,
     List,
     Divider,
@@ -27,7 +26,8 @@ import {
     CheckOutlined,
     CloseOutlined,
     UserOutlined,
-    DownOutlined
+    DownOutlined,
+    ClockCircleOutlined
 } from '@ant-design/icons';
 import type { Task, Comment } from '../../types/task.types';
 import { taskService } from '../../services/taskService';
@@ -209,6 +209,27 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
             console.error('Error updating status:', error);
             message.error('Failed to update status');
         }
+    };
+
+    const renderDueDate = (date?: string | Date) => {
+        if (!date) return null;
+        const dueDateObj = new Date(date);
+        const today = new Date();
+        const diffTime = dueDateObj.getTime() - today.getTime();
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+        let color = 'text-gray-400';
+        if (diffDays <= 2) {
+            color = 'text-red-500';
+        } else if (diffDays <= 4) {
+            color = 'text-yellow-500';
+        } else {
+            color = 'text-white';
+        }
+
+        return (
+            <p className={color}> <ClockCircleOutlined /> {dueDateObj.toLocaleDateString()} <span className={`!text-gray-400 ${color} text-xs`}> - ( {diffDays} days left )</span></p>
+        );
     };
 
     if (!currentTask) return null;
@@ -432,6 +453,14 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
                                                 <Text className="text-gray-500 text-sm">No one assigned</Text>
                                             )}
                                         </div>
+                                    </div>
+
+                                    <Divider className="!border-gray-700" />
+
+                                    {/* Priority */}
+                                    <div>
+                                        <Text className="text-gray-400 font-medium block mb-2">Due Date</Text>
+                                        <Text className="text-gray-100">{currentTask.dueDate ? renderDueDate(currentTask.dueDate) : 'No due date'}</Text>
                                     </div>
 
                                     <Divider className="!border-gray-700" />

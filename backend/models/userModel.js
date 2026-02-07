@@ -31,6 +31,11 @@ class User {
         });
         return { id: res.id, ...userData, isVerified: true };
     }
+
+    static async update(id, userData) {
+        await db.collection('users').doc(id).update(userData);
+        return { id, ...userData };
+    }
 }
 
 module.exports = User;
