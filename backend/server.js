@@ -32,12 +32,14 @@ const createInvitationRoutes = require('./routes/invitationRoutes');
 const createCardRoutes = require('./routes/cardRoutes');
 const createTaskRoutes = require('./routes/taskRoutes');
 const userRoutes = require('./routes/userRoutes');
+const githubRoutes = require('./routes/githubRoutes');
 
 app.use('/auth', authRoutes);
 app.use('/boards', boardRoutes);
 app.use('/boards', createInvitationRoutes(io));
 app.use('/notifications', createNotificationRoutes(io));
 app.use('/users', userRoutes);
+app.use('/api/github', githubRoutes);
 app.use('/', createCardRoutes(io));
 app.use('/', createTaskRoutes(io));
 

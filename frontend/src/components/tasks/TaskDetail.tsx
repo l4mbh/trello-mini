@@ -31,6 +31,8 @@ import {
 } from '@ant-design/icons';
 import type { Task, Comment } from '../../types/task.types';
 import { taskService } from '../../services/taskService';
+import { authService } from '../../services/authService';
+import { userService } from '../../services/userService';
 import AssignedMembersModal from './AssignedMembersModal';
 
 const { Title, Text, Paragraph } = Typography;
@@ -60,6 +62,8 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
     const [commentsLoading, setCommentsLoading] = useState(false);
     const [currentTask, setCurrentTask] = useState<Task | null>(task);
     const [taskLoading, setTaskLoading] = useState(false);
+    const [currentUser, setCurrentUser] = useState<any>(null);
+    const [githubLoading, setGithubLoading] = useState(false);
 
     // Inline editing states
     const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -86,6 +90,41 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
         };
         fetchTaskData();
     }, [open, task, boardId, cardId]);
+
+    useEffect(() => {
+        const fetchCurrentUser = async () => {
+            const user = authService.getCurrentUser();
+            if (user?.id) {
+                try {
+                    const userData = await userService.getUser(user.id);
+                    setCurrentUser(userData);
+                } catch (error) {
+                    console.error('Error fetching current user:', error);
+                }
+            }
+        };
+        if (open) {
+            fetchCurrentUser();
+        }
+
+        const handleMessage = (event: MessageEvent) => {
+            if (event.origin === window.location.origin && event.data.type === 'GITHUB_CONNECTED') {
+                if (event.data.data.success) {
+                    message.success('GitHub connected successfully!');
+                    // Update state immediately with returned data
+                    setCurrentUser((prev: any) => ({
+                        ...prev,
+                        github_integration: event.data.data.githubUser
+                    }));
+                    fetchCurrentUser();
+                } else {
+                    message.error('Failed to connect GitHub.');
+                }
+            }
+        };
+        window.addEventListener('message', handleMessage);
+        return () => window.removeEventListener('message', handleMessage);
+    }, [open]);
 
     useEffect(() => {
         if (currentTask && open && boardId && cardId) {
@@ -244,6 +283,26 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
 
     console.log('Permission Check:', { currentUserId, ownerId: currentTask.ownerId, isOwner, isAssigned, canEditStatus, assignedMembers });
 
+    const handleConnectGithub = async () => {
+        setGithubLoading(true);
+        try {
+            const { githubService } = await import('../../services/githubService'); // Dynamic import to avoid circular dep if any, or just safety
+            const { url } = await githubService.connect();
+            if (url) {
+                const width = 600;
+                const height = 700;
+                const left = window.screen.width / 2 - width / 2;
+                const top = window.screen.height / 2 - height / 2;
+                window.open(url, 'GithubAuth', `width=${width},height=${height},left=${left},top=${top}`);
+            }
+        } catch (error) {
+            console.error('Failed to initiate GitHub connection', error);
+            message.error('Failed to initiate GitHub connection');
+        } finally {
+            setGithubLoading(false);
+        }
+    };
+
     return (
         <>
             <Modal
@@ -303,7 +362,6 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
                                 Created by <span className="text-blue-400 font-medium">{currentTask.ownerEmail} </span>
                                 <span>on </span>
                                 {(() => {
-                                    console.log('task.createdAt:', currentTask.createdAt, 'type:', typeof currentTask.createdAt);
                                     if (!currentTask.createdAt) return 'Date unavailable';
                                     const date = new Date(currentTask.createdAt);
                                     return isNaN(date.getTime())
@@ -519,32 +577,53 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
 
                                     <Divider className="!border-gray-700" />
 
-                                    {/* GitHub Integration (UI Only) */}
+                                    {/* GitHub Integration */}
                                     <div>
                                         <Title level={5} className="flex items-center justify-between">
                                             GitHub Attachments
-                                            <Button
-                                                type="text"
-                                                size="small"
-                                                icon={<PlusOutlined />}
-                                                className="text-blue-400 hover:text-blue-300"
-                                            />
+                                            {currentUser?.github_integration?.is_connected ? (
+                                                <Button
+                                                    type="text"
+                                                    size="small"
+                                                    icon={<PlusOutlined />}
+                                                    className="text-blue-400 hover:text-blue-300"
+                                                />
+                                            ) : (
+                                                <Button
+                                                    type="link"
+                                                    size="small"
+                                                    onClick={handleConnectGithub}
+                                                    loading={githubLoading}
+                                                    className="p-0 h-auto"
+                                                >
+                                                    Connect GitHub
+                                                </Button>
+                                            )}
                                         </Title>
                                         <Card className="bg-gray-800 border-gray-700">
-                                            <Space direction="vertical" className="w-full" size="middle">
-                                                <Button icon={<BranchesOutlined />} block className="text-left">
-                                                    View Branches
-                                                </Button>
-                                                <Button icon={<PullRequestOutlined />} block className="text-left">
-                                                    View Pull Requests
-                                                </Button>
-                                                <Button icon={<IssuesCloseOutlined />} block className="text-left">
-                                                    View Issues
-                                                </Button>
-                                                <Button icon={<CodeOutlined />} block className="text-left">
-                                                    View Commits
-                                                </Button>
-                                            </Space>
+                                            {currentUser?.github_integration?.is_connected ? (
+                                                <Space direction="vertical" className="w-full" size="middle">
+                                                    <Button icon={<BranchesOutlined />} block className="text-left">
+                                                        View Branches
+                                                    </Button>
+                                                    <Button icon={<PullRequestOutlined />} block className="text-left">
+                                                        View Pull Requests
+                                                    </Button>
+                                                    <Button icon={<IssuesCloseOutlined />} block className="text-left">
+                                                        View Issues
+                                                    </Button>
+                                                    <Button icon={<CodeOutlined />} block className="text-left">
+                                                        View Commits
+                                                    </Button>
+                                                </Space>
+                                            ) : (
+                                                <div className="text-center text-gray-400 py-4">
+                                                    <p className="mb-2">Connect to GitHub to attach branches, PRs, and issues.</p>
+                                                    <Button type="primary" onClick={handleConnectGithub} loading={githubLoading}>
+                                                        Connect to GitHub
+                                                    </Button>
+                                                </div>
+                                            )}
                                         </Card>
                                     </div>
                                 </div>

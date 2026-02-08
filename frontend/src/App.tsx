@@ -8,6 +8,7 @@ import { BoardDetailPage } from './pages/boards/BoardDetailPage';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { PublicRoute } from './components/auth/PublicRoute';
 import UserProfile from './pages/users/UserProfile';
+import GithubCallback from './pages/auth/GithubCallback';
 
 function App() {
     return (
@@ -54,6 +55,7 @@ function App() {
                         <Route path="/dashboard" element={<MainLayout><Dashboard /></MainLayout>} />
                         <Route path="/board/:id" element={<MainLayout><BoardDetailPage /></MainLayout>} />
                         <Route path="/user/:id" element={<MainLayout><UserProfile /></MainLayout>} />
+                        <Route path="/oauth/callback" element={<GithubCallback />} />
                     </Route>
 
                     {/* redirect to dashboard if logged in */}

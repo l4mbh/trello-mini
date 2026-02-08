@@ -4,6 +4,12 @@ export interface User {
     exp?: number;
     iat?: number;
     name?: string;
+    github_integration?: {
+        is_connected: boolean;
+        github_username?: string;
+        github_id?: string;
+        updated_at?: string;
+    };
 }
 
 export interface AuthResponse {
