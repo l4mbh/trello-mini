@@ -12,8 +12,35 @@ A comprehensive project management application similar to Trello, featuring real
     -   Add due dates, descriptions, and labels.
     -   **GitHub Integration**: Attach GitHub Issues, Pull Requests, Commits, and Branches to tasks.
 -   **Real-time Collaboration**: Updates are reflected instantly across all connected clients using Socket.IO.
--   **User Authentication**: Secure sign-up and login.
--   **Notifications**: Real-time alerts for assignments and updates.
+-   **User Authentication**: Secure sign-up and login via email verification.
+-   **Notifications**: Real-time alerts for invitations with action buttons and updates.
+
+## Screenshots
+
+| Login | Verify Account |
+|:---:|:---:|
+| ![Login](./assets/images/login.png) | ![Verify](./assets/images/verify.png) |
+
+| Dashboard | Board View |
+|:---:|:---:|
+| ![Dashboard](./assets/images/dashboard.png) | ![Board Information](./assets/images/board-detail.png) |
+
+| Create Card | Create Task |
+|:---:|:---:|
+| ![Create Card](./assets/images/add-card.png) | ![Create Task](./assets/images/add-task.png) |
+
+| Task Detail | Update Card |
+|:---:|:---:|
+| ![Task Detail](./assets/images/task-detail.png) | ![Update Card](./assets/images/update-card.png) |
+
+| GitHub Integration | Notifications |
+|:---:|:---:|
+| ![GitHub](./assets/images/task-github-attachment.png) | ![Notification](./assets/images/noti.png) |
+
+| User Profile |
+|:---:|
+| ![Profile](./assets/images/user-profile.png) |
+
 
 ## Prerequisites
 
