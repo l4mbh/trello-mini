@@ -24,6 +24,7 @@ class Task {
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
             attachments: taskData.attachments || [],
+            githubAttachments: taskData.githubAttachments || [],
             dueDate: taskData.dueDate || null,
         });
         return {
@@ -33,6 +34,7 @@ class Task {
             status: taskData.status || 'todo',
             position: maxPosition + 65536,
             attachments: taskData.attachments || [],
+            githubAttachments: taskData.githubAttachments || [],
             dueDate: taskData.dueDate || null,
         };
     }
@@ -135,6 +137,28 @@ class Task {
         });
         return comments;
     }
+
+    static async addGithubAttachment(taskId, attachment) {
+        await db.collection('tasks').doc(taskId).update({
+            githubAttachments: admin.firestore.FieldValue.arrayUnion(attachment),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+
+        const doc = await db.collection('tasks').doc(taskId).get();
+        return docToObject(doc);
+    }
+
+    static async removeGithubAttachment(taskId, attachment) {
+        await db.collection('tasks').doc(taskId).update({
+            githubAttachments: admin.firestore.FieldValue.arrayRemove(attachment),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+
+        const doc = await db.collection('tasks').doc(taskId).get();
+        return docToObject(doc);
+    }
+
+
 }
 
 module.exports = Task;

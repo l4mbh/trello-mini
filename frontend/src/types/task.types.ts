@@ -1,3 +1,14 @@
+export interface GithubAttachment {
+    id: string | number;
+    type: 'issue' | 'pr' | 'commit' | 'branch' | 'repo';
+    repo_full_name: string;
+    number?: number;
+    sha?: string;
+    title: string;
+    url: string;
+    state?: string;
+}
+
 export interface Task {
     id: string;
     cardId: string;
@@ -11,6 +22,7 @@ export interface Task {
     createdAt: Date | string;
     updatedAt?: Date | string;
     attachments?: string[];
+    githubAttachments?: GithubAttachment[];
     dueDate?: Date | string;
 }
 
@@ -28,6 +40,7 @@ export interface CreateTaskPayload {
     description?: string;
     status?: 'new' | 'todo' | 'in-progress' | 'done';
     attachments?: string[];
+    githubAttachments?: GithubAttachment[];
     dueDate?: Date | string;
 }
 
@@ -36,6 +49,7 @@ export interface UpdateTaskPayload {
     description?: string;
     status?: 'new' | 'todo' | 'in-progress' | 'done';
     attachments?: string[];
+    githubAttachments?: GithubAttachment[];
     dueDate?: Date | string;
 }
 

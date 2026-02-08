@@ -126,5 +126,35 @@ export const taskService = {
             { items },
             utils.getAuthHeader()
         );
+    },
+
+    addGithubAttachment: async (
+        boardId: string,
+        cardId: string,
+        taskId: string,
+        attachment: any
+    ): Promise<Task> => {
+        const response = await axios.post(
+            `${API_URL}/boards/${boardId}/cards/${cardId}/tasks/${taskId}/github-attachments`,
+            { attachment },
+            utils.getAuthHeader()
+        );
+        return response.data;
+    },
+
+    removeGithubAttachment: async (
+        boardId: string,
+        cardId: string,
+        taskId: string,
+        attachment: any
+    ): Promise<Task> => {
+        const response = await axios.delete(
+            `${API_URL}/boards/${boardId}/cards/${cardId}/tasks/${taskId}/github-attachments`,
+            {
+                ...utils.getAuthHeader(),
+                data: { attachment }
+            }
+        );
+        return response.data;
     }
 };

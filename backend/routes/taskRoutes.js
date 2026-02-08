@@ -11,7 +11,9 @@ const {
     unassignMember,
     addComment,
     getComments,
-    reorderTasks
+    reorderTasks,
+    addGithubAttachment,
+    removeGithubAttachment
 } = require('../controllers/taskController');
 
 const createTaskRoutes = (io) => {
@@ -38,6 +40,10 @@ const createTaskRoutes = (io) => {
     // Task comments routes (with Socket.IO)
     router.post('/boards/:boardId/cards/:id/tasks/:taskId/comments', addComment(io));
     router.get('/boards/:boardId/cards/:id/tasks/:taskId/comments', getComments);
+
+    // GitHub Attachment routes
+    router.post('/boards/:boardId/cards/:id/tasks/:taskId/github-attachments', addGithubAttachment(io));
+    router.delete('/boards/:boardId/cards/:id/tasks/:taskId/github-attachments', removeGithubAttachment(io));
 
     return router;
 };

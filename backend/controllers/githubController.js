@@ -73,22 +73,6 @@ const disconnectGithub = async (req, res) => {
     const userId = req.user.id || req.user.uid;
 
     try {
-        // Remove github_integration field
-        // Firestore update to delete a field: admin.firestore.FieldValue.delete()
-        // But our User.update just calls doc.update(data).
-        // We need to import admin to use FieldValue.delete() or pass it a specific way.
-        // It's safer to just set is_connected: false and clear the token if we want to keep history,
-        // or actually delete the field.
-        // Let's retry importing admin in this file to use FieldValue.delete().
-
-        // For now, let's just set is_connected to false and nullify the token to keep it simple and safe
-        // without direct dependency on firebase-admin in controller if possible, 
-        // OR we can just pass { github_integration: admin.firestore.FieldValue.delete() } if we had admin.
-
-        // Let's modify User model to support field deletion if needed, but for now, 
-        // updating to null or empty object is often easier.
-        // Let's stick to updating the status.
-
         const updates = {
             github_integration: {
                 is_connected: false,
@@ -105,8 +89,127 @@ const disconnectGithub = async (req, res) => {
     }
 };
 
+
+
+const getGithubToken = async (userId) => {
+    const user = await User.findById(userId);
+    if (!user || !user.github_integration || !user.github_integration.is_connected || !user.github_integration.access_token) {
+        throw new Error('GitHub not connected');
+    }
+    return user.github_integration.access_token;
+};
+
+const searchRepositories = async (req, res) => {
+    try {
+        const { q } = req.query;
+        const accessToken = await getGithubToken(req.user.id || req.user.uid);
+
+        const response = await axios.get('https://api.github.com/search/repositories', {
+            params: { q },
+            headers: { Authorization: `token ${accessToken}` }
+        });
+
+        res.json(response.data);
+    } catch (error) {
+        console.error('GitHub search error:', error.response?.data || error.message);
+        res.status(error.response?.status || 500).json({ message: 'Failed to search repositories' });
+    }
+};
+
+const getRepoDetails = async (req, res) => {
+    try {
+        const { owner, repo } = req.params;
+        const accessToken = await getGithubToken(req.user.id || req.user.uid);
+
+        const response = await axios.get(`https://api.github.com/repos/${owner}/${repo}`, {
+            headers: { Authorization: `token ${accessToken}` }
+        });
+
+        res.json(response.data);
+    } catch (error) {
+        console.error('GitHub repo details error:', error.response?.data || error.message);
+        res.status(error.response?.status || 500).json({ message: 'Failed to get repo details' });
+    }
+};
+
+const getIssues = async (req, res) => {
+    try {
+        const { owner, repo } = req.params;
+        const { page = 1, per_page = 20 } = req.query;
+        const accessToken = await getGithubToken(req.user.id || req.user.uid);
+
+        const response = await axios.get(`https://api.github.com/repos/${owner}/${repo}/issues`, {
+            params: { page, per_page, state: 'all' },
+            headers: { Authorization: `token ${accessToken}` }
+        });
+
+        res.json(response.data);
+    } catch (error) {
+        console.error('GitHub issues error:', error.response?.data || error.message);
+        res.status(error.response?.status || 500).json({ message: 'Failed to get issues' });
+    }
+};
+
+const getPullRequests = async (req, res) => {
+    try {
+        const { owner, repo } = req.params;
+        const { page = 1, per_page = 20 } = req.query;
+        const accessToken = await getGithubToken(req.user.id || req.user.uid);
+
+        const response = await axios.get(`https://api.github.com/repos/${owner}/${repo}/pulls`, {
+            params: { page, per_page, state: 'all' },
+            headers: { Authorization: `token ${accessToken}` }
+        });
+
+        res.json(response.data);
+    } catch (error) {
+        console.error('GitHub PRs error:', error.response?.data || error.message);
+        res.status(error.response?.status || 500).json({ message: 'Failed to get pull requests' });
+    }
+};
+
+const getCommits = async (req, res) => {
+    try {
+        const { owner, repo } = req.params;
+        const { page = 1, per_page = 20 } = req.query;
+        const accessToken = await getGithubToken(req.user.id || req.user.uid);
+
+        const response = await axios.get(`https://api.github.com/repos/${owner}/${repo}/commits`, {
+            params: { page, per_page },
+            headers: { Authorization: `token ${accessToken}` }
+        });
+
+        res.json(response.data);
+    } catch (error) {
+        console.error('GitHub commits error:', error.response?.data || error.message);
+        res.status(error.response?.status || 500).json({ message: 'Failed to get commits' });
+    }
+};
+
+const getBranches = async (req, res) => {
+    try {
+        const { owner, repo } = req.params;
+        const accessToken = await getGithubToken(req.user.id || req.user.uid);
+
+        const response = await axios.get(`https://api.github.com/repos/${owner}/${repo}/branches`, {
+            headers: { Authorization: `token ${accessToken}` }
+        });
+
+        res.json(response.data);
+    } catch (error) {
+        console.error('GitHub branches error:', error.response?.data || error.message);
+        res.status(error.response?.status || 500).json({ message: 'Failed to get branches' });
+    }
+};
+
 module.exports = {
     connectGithub,
     callbackGithub,
-    disconnectGithub
+    disconnectGithub,
+    searchRepositories,
+    getRepoDetails,
+    getIssues,
+    getPullRequests,
+    getCommits,
+    getBranches
 };

@@ -39,7 +39,7 @@ const getTasks = async (req, res) => {
 const createTask = (io) => async (req, res) => {
     try {
         const { boardId, id: cardId } = req.params;
-        const { title, description, status, dueDate } = req.body;
+        const { title, description, status, dueDate, githubAttachments } = req.body;
         const userId = req.user.uid;
 
         if (!title) {
@@ -67,23 +67,36 @@ const createTask = (io) => async (req, res) => {
             return res.status(404).json({ message: 'Card not found in this board' });
         }
 
+        console.log('Creating task in DB...', { cardId, title });
         const newTask = await Task.create({
             cardId,
             ownerId: userId,
             title,
             description: description || '',
             status: status || 'new',
-            dueDate: dueDate || null
+            dueDate: dueDate || null,
+            githubAttachments: githubAttachments || []
         });
+        console.log('Task created in DB:', newTask?.id);
 
         // Emit Socket.IO event for real-time update
-        members.forEach(member => {
-            io.to(`user_${member}`).emit('task_created', {
-                boardId,
-                cardId,
-                task: newTask
-            });
-        });
+        try {
+            if (members && Array.isArray(members)) {
+                members.forEach(member => {
+                    console.log('Emitting to member:', member);
+                    io.to(`user_${member}`).emit('task_created', {
+                        boardId,
+                        cardId,
+                        task: newTask
+                    });
+                });
+            } else {
+                console.warn('Members list is invalid:', members);
+            }
+        } catch (socketError) {
+            console.error('Socket emission failed:', socketError);
+            // Don't fail the request if socket fails
+        }
 
         res.status(201).json(newTask);
     } catch (error) {
@@ -634,6 +647,84 @@ const reorderTasks = (io) => async (req, res) => {
     }
 };
 
+const addGithubAttachment = (io) => async (req, res) => {
+    try {
+        const { boardId, id: cardId, taskId } = req.params;
+        const { attachment } = req.body;
+        const userId = req.user.uid;
+
+        if (!attachment) {
+            return res.status(400).json({ message: 'Attachment data is required' });
+        }
+
+        // Check board access
+        const board = await Board.findById(boardId);
+        if (!board) {
+            return res.status(404).json({ message: 'Board not found' });
+        }
+
+        const members = board.members || [board.userId];
+        if (!members.includes(userId)) {
+            return res.status(403).json({ message: 'You are not a member of this board' });
+        }
+
+        const updatedTask = await Task.addGithubAttachment(taskId, attachment);
+
+        // Emit Socket.IO event
+        members.forEach(member => {
+            io.to(`user_${member}`).emit('task_updated', {
+                boardId,
+                cardId,
+                task: updatedTask
+            });
+        });
+
+        res.status(200).json(updatedTask);
+    } catch (error) {
+        console.error('Error adding GitHub attachment:', error);
+        res.status(500).json({ message: 'Server error adding GitHub attachment' });
+    }
+};
+
+const removeGithubAttachment = (io) => async (req, res) => {
+    try {
+        const { boardId, id: cardId, taskId } = req.params;
+        const { attachment } = req.body;
+        const userId = req.user.uid;
+
+        if (!attachment) {
+            return res.status(400).json({ message: 'Attachment data is required' });
+        }
+
+        // Check board access
+        const board = await Board.findById(boardId);
+        if (!board) {
+            return res.status(404).json({ message: 'Board not found' });
+        }
+
+        const members = board.members || [board.userId];
+        if (!members.includes(userId)) {
+            return res.status(403).json({ message: 'You are not a member of this board' });
+        }
+
+        const updatedTask = await Task.removeGithubAttachment(taskId, attachment);
+
+        // Emit Socket.IO event
+        members.forEach(member => {
+            io.to(`user_${member}`).emit('task_updated', {
+                boardId,
+                cardId,
+                task: updatedTask
+            });
+        });
+
+        res.status(200).json(updatedTask);
+    } catch (error) {
+        console.error('Error removing GitHub attachment:', error);
+        res.status(500).json({ message: 'Server error removing GitHub attachment' });
+    }
+};
+
 module.exports = {
     getTasks,
     createTask,
@@ -645,5 +736,7 @@ module.exports = {
     unassignMember,
     addComment,
     getComments,
-    reorderTasks
+    reorderTasks,
+    addGithubAttachment,
+    removeGithubAttachment
 };

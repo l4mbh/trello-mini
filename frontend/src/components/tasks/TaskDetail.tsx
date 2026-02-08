@@ -11,9 +11,9 @@ import {
     List,
     Divider,
     Card,
-    Space,
     Badge,
     Dropdown,
+    Tag,
     type MenuProps
 } from 'antd';
 import {
@@ -29,11 +29,12 @@ import {
     DownOutlined,
     ClockCircleOutlined
 } from '@ant-design/icons';
-import type { Task, Comment } from '../../types/task.types';
+import type { Task, Comment, GithubAttachment } from '../../types/task.types';
 import { taskService } from '../../services/taskService';
 import { authService } from '../../services/authService';
 import { userService } from '../../services/userService';
 import AssignedMembersModal from './AssignedMembersModal';
+import GithubAttachmentModal from './GithubAttachmentModal';
 
 const { Title, Text, Paragraph } = Typography;
 const { TextArea } = Input;
@@ -70,6 +71,81 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
     const [editedTitle, setEditedTitle] = useState('');
     const [isEditingDescription, setIsEditingDescription] = useState(false);
     const [editedDescription, setEditedDescription] = useState('');
+
+    const [isGithubModalOpen, setIsGithubModalOpen] = useState(false);
+
+    const handleAttachGithub = async (attachment: GithubAttachment) => {
+        if (!currentTask || !boardId || !cardId) return;
+        setLoading(true);
+        try {
+            await taskService.addGithubAttachment(boardId, cardId, currentTask.id, attachment);
+            message.success('GitHub item attached');
+            const updatedTask = await taskService.getTaskById(boardId, cardId, currentTask.id);
+            setCurrentTask(updatedTask);
+        } catch (error) {
+            console.error('Failed to attach item', error);
+            message.error('Failed to attach item');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleRemoveGithubAttachment = async (attachment: GithubAttachment) => {
+        if (!currentTask || !boardId || !cardId) return;
+        try {
+            await taskService.removeGithubAttachment(boardId, cardId, currentTask.id, attachment);
+            message.success('Attachment removed');
+            const updatedTask = await taskService.getTaskById(boardId, cardId, currentTask.id);
+            setCurrentTask(updatedTask);
+        } catch (error) {
+            message.error('Failed to remove attachment');
+        }
+    };
+
+    const renderGithubAttachments = () => {
+        const attachments = currentTask?.githubAttachments || [];
+        if (attachments.length === 0) return <Text className="text-gray-500">No GitHub attachments</Text>;
+
+        return (
+            <List
+                dataSource={attachments}
+                renderItem={item => (
+                    <div className="bg-zinc-800 rounded mb-2 !p-2 !border-2 !border-zinc-700">
+                        <p className="!text-zinc-500 !text-xs capitalize !my-1 !mb-0">{item.type}</p>
+                        <List.Item
+                            actions={[
+                                <Button type="text" danger icon={<CloseOutlined />} onClick={() => handleRemoveGithubAttachment(item)} />
+                            ]}
+
+                        >
+                            <List.Item.Meta
+                                className="!flex !items-center !justify-center"
+                                avatar={
+                                    <Avatar
+                                        icon={
+                                            item.type === 'pr' ? <PullRequestOutlined /> :
+                                                item.type === 'issue' ? <IssuesCloseOutlined /> :
+                                                    item.type === 'commit' ? <CodeOutlined /> :
+                                                        <BranchesOutlined />
+                                        }
+                                        className="bg-gray-700 !flex !items-center !justify-center"
+                                    />
+                                }
+                                title={<a href={item.url} target="_blank" rel="noopener noreferrer" className="!text-xs !min-w-[100px] !max-w-[100px] !truncate text-blue-400 hover:underline">{item.repo_full_name}</a>}
+                                description={
+                                    <span className="text-gray-300">
+                                        <span className="font-xs">{item.title}</span>
+                                        {item.number && <span className="text-gray-500 ml-2">#{item.number}</span>}
+                                        {item.state && <Tag className="ml-2" color={item.state === 'open' ? 'green' : 'red'}>{item.state}</Tag>}
+                                    </span>
+                                }
+                            />
+                        </List.Item>
+                    </div>
+                )}
+            />
+        );
+    };
 
 
     // Fetch fresh task data when modal opens to get ownerEmail
@@ -587,6 +663,7 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
                                                     size="small"
                                                     icon={<PlusOutlined />}
                                                     className="text-blue-400 hover:text-blue-300"
+                                                    onClick={() => setIsGithubModalOpen(true)}
                                                 />
                                             ) : (
                                                 <Button
@@ -600,31 +677,16 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
                                                 </Button>
                                             )}
                                         </Title>
-                                        <Card className="bg-gray-800 border-gray-700">
-                                            {currentUser?.github_integration?.is_connected ? (
-                                                <Space direction="vertical" className="w-full" size="middle">
-                                                    <Button icon={<BranchesOutlined />} block className="text-left">
-                                                        View Branches
-                                                    </Button>
-                                                    <Button icon={<PullRequestOutlined />} block className="text-left">
-                                                        View Pull Requests
-                                                    </Button>
-                                                    <Button icon={<IssuesCloseOutlined />} block className="text-left">
-                                                        View Issues
-                                                    </Button>
-                                                    <Button icon={<CodeOutlined />} block className="text-left">
-                                                        View Commits
-                                                    </Button>
-                                                </Space>
-                                            ) : (
-                                                <div className="text-center text-gray-400 py-4">
-                                                    <p className="mb-2">Connect to GitHub to attach branches, PRs, and issues.</p>
-                                                    <Button type="primary" onClick={handleConnectGithub} loading={githubLoading}>
-                                                        Connect to GitHub
-                                                    </Button>
-                                                </div>
-                                            )}
-                                        </Card>
+
+                                        {!currentUser?.github_integration?.is_connected && (
+                                            <Card className="bg-gray-800 border-gray-700 text-center text-gray-400 py-4">
+                                                <p className="mb-2">Connect to GitHub to attach branches, PRs, and issues.</p>
+                                                <Button type="primary" onClick={handleConnectGithub} loading={githubLoading}>
+                                                    Connect to GitHub
+                                                </Button>
+                                            </Card>
+                                        )}
+                                        {renderGithubAttachments()}
                                     </div>
                                 </div>
                             </div>
@@ -632,6 +694,12 @@ const TaskDetail: React.FC<TaskDetailProps> = ({ task, open, onClose, boardId, c
                     </>
                 )}
             </Modal>
+
+            <GithubAttachmentModal
+                open={isGithubModalOpen}
+                onClose={() => setIsGithubModalOpen(false)}
+                onAttach={handleAttachGithub}
+            />
 
             <AssignedMembersModal
                 open={isAssignedUsersModalOpen}
